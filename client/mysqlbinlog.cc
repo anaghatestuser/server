@@ -177,6 +177,13 @@ static bool opt_skip_annotate_row_events= 0;
 
 static my_bool opt_flashback;
 static bool opt_print_table_metadata;
+/*
+  By default (MDEV-37602) mariadb-binlog emits *all* events, including
+  Query_log_events, as BINLOG '<base64>' statements so that replay takes the
+  same code path as the slave applier. --legacy-output restores the historical
+  behavior of printing Query_log_events as their original SQL text.
+*/
+static my_bool opt_legacy_output;
 #ifdef WHEN_FLASHBACK_REVIEW_READY
 static my_bool opt_flashback_review;
 static char *flashback_review_dbname, *flashback_review_tablename;
@@ -733,6 +740,59 @@ static bool print_base64(PRINT_EVENT_INFO *print_event_info, Log_event *ev)
   return ev->print(result_file, print_event_info);
 }
 
+/*
+  Print an arbitrary event as a self-contained BINLOG '<base64>' statement.
+
+  This is used (MDEV-37602) for events that historically printed as their
+  own SQL text -- most notably Query_log_events -- so that, like row events,
+  they are replayed through the BINLOG statement / slave applier path instead
+  of being re-parsed and executed as ordinary client queries.
+
+  It mirrors the structure used by Rows_log_event::print_helper(): the human
+  readable header goes to head_cache, the base64 payload goes to body_cache,
+  and the body is then wrapped with the BINLOG '...' SQL cover (which also
+  handles fragmenting oversized events into SET @binlog_fragment_N).
+*/
+static bool print_event_as_binlog_stmt(PRINT_EVENT_INFO *print_event_info,
+                                       Log_event *ev)
+{
+  IO_CACHE *const head= &print_event_info->head_cache;
+  IO_CACHE *const body= &print_event_info->body_cache;
+
+  /* Same FD-event safety check that print_base64() enforces. */
+  if (binlog_format == ORIGINAL_BINLOG_FORMAT &&
+      !print_event_info->printed_fd_event && !short_form &&
+      opt_base64_output_mode != BASE64_OUTPUT_DECODE_ROWS &&
+      opt_base64_output_mode != BASE64_OUTPUT_NEVER)
+  {
+    error("malformed binlog: it does not contain any "
+          "Format_description_log_event. Found a %s event, which "
+          "is not safe to process without a "
+          "Format_description_log_event.",
+          ev->get_type_str());
+    return 1;
+  }
+
+  bool do_print_encoded=
+    opt_base64_output_mode != BASE64_OUTPUT_NEVER &&
+    opt_base64_output_mode != BASE64_OUTPUT_DECODE_ROWS &&
+    !short_form;
+
+  if (!short_form)
+    if (ev->print_header(head, print_event_info, FALSE))
+      return 1;
+
+  if (ev->print_base64(body, print_event_info, do_print_encoded))
+    return 1;
+
+  if (copy_event_cache_to_file_and_reinit(head, result_file) ||
+      copy_cache_to_file_wrapped(body, result_file, do_print_encoded,
+                                 print_event_info->delimiter,
+                                 print_event_info->verbose))
+    return 1;
+  return 0;
+}
+
 static bool print_partial_row_event(PRINT_EVENT_INFO *print_event_info, Log_event *ev)
 {
   bool result= 0;
@@ -1174,10 +1234,30 @@ Exit_status process_event(PRINT_EVENT_INFO *print_event_info, Log_event *ev,
         */
         qe->flags|= LOG_EVENT_SUPPRESS_USE_F;
       }
-      print_use_stmt(print_event_info, qe);
-      print_skip_replication_statement(print_event_info, ev);
-      if (ev->print(result_file, print_event_info))
-        goto err;
+      /*
+        MDEV-37602: by default replay Query_log_events through the BINLOG
+        statement so they take the same applier code path as row events
+        instead of being re-parsed as plain client SQL. This is only possible
+        when base64 output is actually emitted; with --legacy-output,
+        --short-form or --base64-output=NEVER/DECODE-ROWS we keep printing the
+        original SQL, just as row events suppress their base64 in those modes.
+      */
+      bool emit_as_binlog= !opt_legacy_output && !short_form &&
+        opt_base64_output_mode != BASE64_OUTPUT_NEVER &&
+        opt_base64_output_mode != BASE64_OUTPUT_DECODE_ROWS;
+      if (emit_as_binlog)
+      {
+        print_skip_replication_statement(print_event_info, ev);
+        if (print_event_as_binlog_stmt(print_event_info, ev))
+          goto err;
+      }
+      else
+      {
+        print_use_stmt(print_event_info, qe);
+        print_skip_replication_statement(print_event_info, ev);
+        if (ev->print(result_file, print_event_info))
+          goto err;
+      }
       if (head->error == -1)
         goto err;
       break;
@@ -1650,6 +1730,12 @@ static struct my_option my_options[] =
   {"raw", 0, "Requires -R. Output raw binlog data instead of SQL "
    "statements. Output files named after server logs.",
    &opt_raw_mode, &opt_raw_mode, 0, GET_BOOL, NO_ARG, 0, 0, 0, 0,
+   0, 0},
+  {"legacy-output", 0, "Print Query_log_events as their original SQL text "
+   "instead of as BINLOG '<base64>' statements. By default all events, "
+   "including queries, are emitted as BINLOG statements so that replay uses "
+   "the same code path as the slave applier (MDEV-37602).",
+   &opt_legacy_output, &opt_legacy_output, 0, GET_BOOL, NO_ARG, 0, 0, 0, 0,
    0, 0},
   {"result-file", 'r', "Direct output to a given file. With --raw this is a "
    "prefix for the file names.",
