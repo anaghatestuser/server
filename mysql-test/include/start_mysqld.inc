@@ -14,11 +14,6 @@ if (!$restart_noprint)
 
 --let $restart_cmd= restart
 
-if ($restart_bindir)
-{
-  --let $restart_cmd= restart_bindir $restart_bindir
-}
-
 if ($restart_parameters)
 {
   --write_line "$restart_cmd: $restart_parameters" $_expect_file_name

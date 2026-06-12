@@ -4840,30 +4840,24 @@ sub check_expected_crash_and_restart {
       # test script to control when the server should start
       # up again. Keep trying for up to 5s at a time.
       my $last_line= mtr_lastlinesfromfile($expect_file, 1);
+      # Skip empty lines (partial write race)
+      next if $last_line =~ /^\s*$/;
       if ($last_line =~ /^wait/ )
       {
         mtr_verbose("Test says wait before restart") if $waits == 0;
         next;
       }
-      delete $ENV{MTR_BINDIR_FORCED};
-
-      # Ignore any partial or unknown command
-      next unless $last_line =~ /^restart/;
       # If last line begins "restart:", the rest of the line is read as
       # extra command line options to add to the restarted mysqld.
-      # Anything other than 'wait' or 'restart:' (with a colon) will
-      # result in a restart with original mysqld options.
-      if ($last_line =~ /restart_bindir\s+(\S+)(:.+)?/) {
-        $ENV{MTR_BINDIR_FORCED}= $1;
-        if ($2) {
-          my @rest_opt= split(' ', $2);
-          $mysqld->{'restart_opts'}= \@rest_opt;
-        }
-      } elsif ($last_line =~ /restart:(.+)/) {
+      # Anything other than 'wait' or 'restart' will result in an error.
+      if ($last_line =~ /^restart:(.+)/) {
         my @rest_opt= split(' ', $1);
         $mysqld->{'restart_opts'}= \@rest_opt;
-      } else {
+      } elsif ($last_line =~ /^restart/) {
         delete $mysqld->{'restart_opts'};
+      } else {
+        mtr_error("Unknown command '$last_line' in expect file " .
+                  "'$expect_file'");
       }
       unlink($expect_file);
 
