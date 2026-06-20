@@ -1,6 +1,6 @@
 --source include/have_s3.inc
 
-if (`SELECT @@s3_host_name NOT LIKE "%.amazonaws.com"`)
+if (`SELECT @@s3_host_name NOT LIKE "%.amazonaws.%"`)
 {
   skip Not connected to AWS;
 }
