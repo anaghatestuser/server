@@ -628,8 +628,8 @@ bool mysqld_show_privileges(THD *thd)
 /** Hash of LEX_STRINGs used to search for ignored db directories. */
 static HASH ignore_db_dirs_hash;
 
-/** 
-  An array of LEX_STRING pointers to collect the options at 
+/**
+  An array of LEX_STRING pointers to collect the options at
   option parsing time.
 */
 static DYNAMIC_ARRAY ignore_db_dirs_array;
@@ -768,7 +768,7 @@ ignore_db_dirs_free()
   Initialize the ignore db directories hash and status variable from
   the options collected in the array.
 
-  Called when option processing is over and the server's in-memory 
+  Called when option processing is over and the server's in-memory
   structures are fully initialized.
 
   @return state
@@ -915,7 +915,7 @@ continue_loop:
   DBUG_ASSERT(ptr - opt_ignore_db_dirs <= (ptrdiff_t) len);
   *ptr= 0;
 
-  /* 
+  /*
     It's OK to empty the array here as the allocated elements are
     referenced through the hash now.
   */
@@ -937,7 +937,7 @@ static inline bool
 is_in_ignore_db_dirs_list(const char *directory)
 {
   return ignore_db_dirs_hash.records &&
-    NULL != my_hash_search(&ignore_db_dirs_hash, (const uchar *) directory, 
+    NULL != my_hash_search(&ignore_db_dirs_hash, (const uchar *) directory,
                            strlen(directory));
 }
 
@@ -1082,7 +1082,7 @@ err:
      can't untangle its access checking from that of the view itself.
  */
 class Show_create_error_handler : public Internal_error_handler {
-  
+
   TABLE_LIST *m_top_view;
   bool m_handling;
   Security_context *m_sctx;
@@ -1094,17 +1094,17 @@ public:
 
   /**
      Creates a new Show_create_error_handler for the particular security
-     context and view. 
+     context and view.
 
      @thd Thread context, used for security context information if needed.
      @top_view The view. We do not verify at this point that top_view is in
      fact a view since, alas, these things do not stay constant.
   */
-  explicit Show_create_error_handler(THD *thd, TABLE_LIST *top_view) : 
+  explicit Show_create_error_handler(THD *thd, TABLE_LIST *top_view) :
     m_top_view(top_view), m_handling(FALSE),
-    m_view_access_denied_message_ptr(NULL) 
+    m_view_access_denied_message_ptr(NULL)
   {
-    
+
     m_sctx= MY_TEST(m_top_view->security_ctx) ?
       m_top_view->security_ctx : thd->security_ctx;
   }
@@ -1118,7 +1118,7 @@ public:
      failed is not available at this point. The only way for us to check is by
      reconstructing the actual error message and see if it's the same.
   */
-  char* get_view_access_denied_message(THD *thd) 
+  char* get_view_access_denied_message(THD *thd)
   {
     if (!m_view_access_denied_message_ptr)
     {
@@ -1170,7 +1170,7 @@ public:
     case ER_NO_SUCH_TABLE_IN_ENGINE:
       /* Established behavior: warn if underlying tables, columns, or functions
          are missing. */
-      push_warning_printf(thd, Sql_condition::WARN_LEVEL_WARN, 
+      push_warning_printf(thd, Sql_condition::WARN_LEVEL_WARN,
                           ER_VIEW_INVALID,
                           ER_THD(thd, ER_VIEW_INVALID),
                           m_top_view->get_db_name().str,
@@ -3181,7 +3181,7 @@ void Show_explain_request::call_in_target_thread()
   Query_arena backup_arena;
   bool printed_anything= FALSE;
 
-  /* 
+  /*
     Change the arena because JOIN::print_explain and co. are going to allocate
     items. Let them allocate them on our arena.
   */
@@ -3229,7 +3229,7 @@ int select_result_explain_buffer::send_data(List<Item> &items)
   set_current_thd(thd);
   fill_record(thd, dst_table, dst_table->field, items, true, false, false);
   res= dst_table->file->ha_write_tmp_row(dst_table->record[0]);
-  set_current_thd(cur_thd);  
+  set_current_thd(cur_thd);
   DBUG_RETURN(MY_TEST(res));
 }
 
@@ -3262,7 +3262,7 @@ int select_result_text_buffer::append_row(List<Item> &items, bool send_names)
   while ((item= it++))
   {
     DBUG_ASSERT(column < n_columns);
-    const char *data_ptr; 
+    const char *data_ptr;
     char *ptr;
     size_t data_len;
 
@@ -3344,11 +3344,11 @@ int fill_show_explain_or_analyze(THD *thd, TABLE_LIST *table, COND *cond,
     /*
       If calling_user==NULL, calling thread has SUPER or PROCESS
       privilege, and so can do SHOW EXPLAIN/SHOW ANALYZE on any user.
-      
+
       if calling_user!=NULL, he's only allowed to view
       SHOW EXPLAIN/SHOW ANALYZE on his own threads.
     */
-    if (calling_user && (!tmp_sctx->user || strcmp(calling_user, 
+    if (calling_user && (!tmp_sctx->user || strcmp(calling_user,
                                                    tmp_sctx->user)))
     {
       my_error(ER_SPECIFIC_ACCESS_DENIED_ERROR, MYF(0), "PROCESS");
@@ -3364,8 +3364,8 @@ int fill_show_explain_or_analyze(THD *thd, TABLE_LIST *table, COND *cond,
     }
 
     bool bres;
-    /* 
-      Ok we've found the thread of interest and it won't go away because 
+    /*
+      Ok we've found the thread of interest and it won't go away because
       we're holding its LOCK_thd_kill. Post it a SHOW EXPLAIN/SHOW ANALYZE
       request.
     */
@@ -3374,7 +3374,7 @@ int fill_show_explain_or_analyze(THD *thd, TABLE_LIST *table, COND *cond,
     Show_explain_request explain_req;
     explain_req.is_json_format= json_format;
     select_result_explain_buffer *explain_buf;
-    
+
     if (!(explain_buf= new (thd->mem_root)
           select_result_explain_buffer(thd, table->table)))
       DBUG_RETURN(1);
@@ -3384,7 +3384,7 @@ int fill_show_explain_or_analyze(THD *thd, TABLE_LIST *table, COND *cond,
     explain_req.target_thd= tmp;
     explain_req.request_thd= thd;
     explain_req.failed_to_produce= FALSE;
-    
+
     /*
       Do not use default memroot as this is only to be used by the
       target thread (It's marked as thread MY_THREAD_SPECIFIC).
@@ -3422,7 +3422,7 @@ int fill_show_explain_or_analyze(THD *thd, TABLE_LIST *table, COND *cond,
       char *warning_text;
       if (!my_charset_same(fromcs, tocs))
       {
-        uint conv_length= 1 + tocs->mbmaxlen * explain_req.query_str.length() / 
+        uint conv_length= 1 + tocs->mbmaxlen * explain_req.query_str.length() /
                               fromcs->mbminlen;
         uint dummy_errors;
         char *to, *p;
@@ -3430,7 +3430,7 @@ int fill_show_explain_or_analyze(THD *thd, TABLE_LIST *table, COND *cond,
           DBUG_RETURN(1);
         p= to;
         p+= copy_and_convert(to, conv_length, tocs,
-                             explain_req.query_str.c_ptr(), 
+                             explain_req.query_str.c_ptr(),
                              explain_req.query_str.length(), fromcs,
                              &dummy_errors);
         *p= 0;
@@ -4091,7 +4091,7 @@ static bool show_status_array(THD *thd, const char *wild,
            var->type == SHOW_SIMPLE_FUNC; var= &tmp)
       ((mysql_show_var_func)(var->value))(thd, &tmp, (void *) buff,
                                           status_var, scope);
-    
+
     SHOW_TYPE show_type=var->type;
     if (show_type == SHOW_ARRAY)
     {
@@ -4182,6 +4182,102 @@ uint calc_sum_of_all_status(STATUS_VAR *to)
 /* This is only used internally, but we need it here as a forward reference */
 extern ST_SCHEMA_TABLE schema_tables[];
 
+/**
+  Detect if an I_S query can bypass temp table materialization.
+  Qualifies if: no ORDER BY, no GROUP BY, no DISTINCT, no aggregates.
+*/
+static bool is_simple_is_query(THD *thd)
+{
+  SELECT_LEX *sel= thd->lex->current_select;
+  if (!sel)
+    return false;
+  /* Reject UNION queries */
+  if (sel->master_unit()->first_select()->next_select())
+  {
+    DBUG_PRINT("info", ("has UNION, using fallback path"));
+    return false;
+  }
+  /* Reject subqueries (scalar subquery context) */
+  if (sel->master_unit()->item)
+  {
+    DBUG_PRINT("info", ("is subquery, using fallback path"));
+    return false;
+  }
+  if (sel->order_list.elements)
+  {
+    DBUG_PRINT("info", ("has ORDER BY, using fallback path"));
+    return false;
+  }
+  if (sel->group_list.elements)
+  {
+    DBUG_PRINT("info", ("has GROUP BY, using fallback path"));
+    return false;
+  }
+  if (sel->having)
+  {
+    DBUG_PRINT("info", ("has HAVING, using fallback path"));
+    return false;
+  }
+  if (sel->options & SELECT_DISTINCT)
+  {
+    DBUG_PRINT("info", ("has DISTINCT, using fallback path"));
+    return false;
+  }
+  if (sel->with_sum_func)
+  {
+    DBUG_PRINT("info", ("has aggregates, using fallback path"));
+    return false;
+  }
+  /* Reject SELECT * (wildcard expansion not yet validated) */
+  if (sel->with_wild)
+  {
+    DBUG_PRINT("info", ("has SELECT *, using fallback path"));
+    return false;
+  }
+  /*
+    Only allow plain column references in the SELECT list (no
+    constants, expressions, or function calls), since those are the
+    only shapes validated against the fast path so far.
+  */
+  {
+    List_iterator_fast<Item> it(sel->item_list);
+    Item *item;
+    while ((item= it++))
+    {
+      if (item->real_item()->type() != Item::FIELD_ITEM)
+      {
+        DBUG_PRINT("info", ("non-field item in SELECT list, "
+                             "using fallback path"));
+        return false;
+      }
+    }
+  }
+  /*
+    Only allow no LIMIT, or LIMIT 1 exactly (the single-row early-exit
+    case, which is tested and proven correct). Any other LIMIT n is
+    rejected for now until validated against the fast path.
+  */
+  if (sel->limit_params.explicit_limit &&
+      sel->limit_params.select_limit &&
+      (!sel->limit_params.select_limit->const_item() ||
+       sel->limit_params.select_limit->val_int() != 1))
+  {
+    DBUG_PRINT("info", ("has LIMIT != 1, using fallback path"));
+    return false;
+  }
+  if (sel->limit_params.offset_limit)
+  {
+    DBUG_PRINT("info", ("has OFFSET, using fallback path"));
+    return false;
+  }
+  if (sel->options & OPTION_FOUND_ROWS)
+  {
+    DBUG_PRINT("info", ("has SQL_CALC_FOUND_ROWS, using fallback path"));
+    return false;
+  }
+  return true;
+}
+
 /*
   Store record to I_S table, convert HEAP table
   to MyISAM if necessary
@@ -4206,6 +4302,88 @@ bool schema_table_store_record(THD *thd, TABLE *table)
     return 1;
   }
 
+  /*
+    Fast path: when the query has been identified as a simple I_S
+    lookup, skip the temp table entirely. Send metadata lazily on the
+    first row, then stream each row's fields directly to the client,
+    using the I_S table's Field objects already populated by the fill
+    function in table->record[0].
+  */
+  {
+    IS_table_read_plan *plan=
+      table->pos_in_table_list->is_table_read_plan;
+    if (plan && plan->fp_state != IS_table_read_plan::FP_INACTIVE)
+    {
+      DBUG_PRINT("info", ("MDEV-31342 FAST PATH: skipping "
+                           "ha_write_tmp_row, streaming directly"));
+      Protocol *protocol= thd->protocol;
+      List<Item> *proj= plan->projection_fields;
+      if (plan->fp_state == IS_table_read_plan::FP_ACTIVE)
+      {
+        if (proj)
+        {
+          if (protocol->send_result_set_metadata(
+                proj,
+                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+            return 1;
+        }
+        else
+        {
+          /* Build field list once and cache in projection_fields */
+          List<Item> *field_list=
+            new (thd->mem_root) List<Item>();
+          if (!field_list)
+            return 1;
+          for (Field **f= table->field; *f; f++)
+          {
+            Item_field *item= new (thd->mem_root) Item_field(thd, *f);
+            if (!item || field_list->push_back(item))
+              return 1;
+          }
+          plan->projection_fields= field_list;
+          proj= field_list;
+          if (protocol->send_result_set_metadata(
+                proj,
+                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+            return 1;
+        }
+        plan->fp_state= IS_table_read_plan::FP_STREAMING;
+      }
+
+      /*
+        Skip row if it does not match the complete original condition.
+        partial_cond is a pruning-only subset (see make_cond_for_info_schema)
+        and is NOT sufficient on its own to gate correctness here, since it
+        silently drops conjuncts on fields outside the schema-table index
+        (e.g. TABLE_CATALOG) and is built before HAVING pushdown in some
+        cases. full_cond is the complete condition and must be checked.
+      */
+      if (plan->full_cond && !plan->full_cond->val_bool())
+        return 0;
+      if (proj)
+      {
+        protocol->prepare_for_resend();
+        if (protocol->send_result_set_row(proj))
+          return 1;
+        if (protocol->write())
+          return 1;
+        return 0;
+      }
+      protocol->prepare_for_resend();
+      for (Field **f= table->field; *f; f++)
+      {
+        if ((*f)->is_null())
+          protocol->store_null();
+        else if (protocol->store(*f))
+          return 1;
+      }
+      if (protocol->write())
+        return 1;
+      return 0;
+    }
+  }
+
+  DBUG_PRINT("info", ("MDEV-31342 SLOW PATH: calling ha_write_tmp_row"));
   if (unlikely((error= table->file->ha_write_tmp_row(table->record[0]))))
   {
     TMP_TABLE_PARAM *param= table->pos_in_table_list->schema_table_param;
@@ -4213,7 +4391,6 @@ bool schema_table_store_record(THD *thd, TABLE *table)
                                                      param->start_recinfo,
                                                      &param->recinfo, error, 0,
                                                      NULL)))
-
       return 1;
   }
   return 0;
@@ -5425,10 +5602,10 @@ static privilege_t get_schema_privileges_for_show(THD *thd, TABLE_LIST *tables,
                                                   bool on_any_column)
 {
 #ifndef NO_EMBEDDED_ACCESS_CHECKS
-  /* 
+  /*
     We know that the table or at least some of the columns have
     necessary privileges, but the caller didn't pass down the GRANT_INFO
-    object, so we have to rediscover everything again :( 
+    object, so we have to rediscover everything again :(
   */
   if (thd->col_access & need)
     return thd->col_access & need;
@@ -5492,7 +5669,7 @@ static bool strcmpcs(const LEX_CSTRING &str, const LEX_CSTRING &pat)
                   get_all_tables().
 
   @note           This function assumes optimize_for_get_all_tables() has been
-                  run for the table and produced a "read plan" in 
+                  run for the table and produced a "read plan" in
                   tables->is_table_read_plan.
 
   @param[in]      thd                      thread handler
@@ -5545,7 +5722,7 @@ int get_all_tables(THD *thd, TABLE_LIST *tables, COND *cond)
   thd->reset_n_backup_open_tables_state(&open_tables_state_backup);
 
   schema_table_idx= get_schema_table_idx(schema_table);
-  /* 
+  /*
     this branch processes SHOW FIELDS, SHOW INDEXES commands.
     see sql_parse.cc, prepare_schema_table() function where
     this values are initialized
@@ -5689,6 +5866,12 @@ int get_all_tables(THD *thd, TABLE_LIST *tables, COND *cond)
             table->field[0]->store(STRING_WITH_LEN("def"), system_charset_info);
             if (schema_table_store_record(thd, table))
               goto err;      /* Out of space in temporary table */
+            if (plan->is_single_row &&
+                plan->fp_state != IS_table_read_plan::FP_INACTIVE)
+            {
+              error= 0;
+              goto err;
+            }
             continue;
           }
 
@@ -6255,7 +6438,7 @@ void process_i_s_table_temporary_tables(THD *thd, TABLE * table, TABLE *tmp_tbl)
   @param[in]      cs                I_S table charset
   @param[in]      offset            offset from beginning of table
                                     to DATE_TYPE column in I_S table
-                                    
+
   @return         void
 */
 
@@ -6493,7 +6676,7 @@ static int store_schema_period_record(THD *thd, TABLE_LIST *tl,
   for (auto *field: {period.start_field(s), period.end_field(s)})
   {
     /* Reveal the value only if the user has any privilege on this column */
-    bool col_granted= get_column_grant(thd, &tl->grant, 
+    bool col_granted= get_column_grant(thd, &tl->grant,
                                         db_name->str, table_name->str,
                                         field->field_name) & COL_DML_ACLS;
     if (col_granted)
@@ -7135,7 +7318,7 @@ int store_schema_params(THD *thd, TABLE *table, TABLE *proc_table,
       default:
         tmp_buff= "";
         break;
-      }  
+      }
 
       restore_record(table, s->default_values);
       table->field[0]->store(STRING_WITH_LEN("def"), cs);
@@ -7264,7 +7447,7 @@ int store_schema_proc(THD *thd, TABLE *table, TABLE *proc_table,
       table->field[18]->store(STRING_WITH_LEN("SQL"), cs);
       copy_field_as_string(table->field[19],
                            proc_table->field[MYSQL_PROC_FIELD_DETERMINISTIC]);
-      table->field[20]->store(sp_data_access_name[enum_idx].str, 
+      table->field[20]->store(sp_data_access_name[enum_idx].str,
                               sp_data_access_name[enum_idx].length , cs);
       copy_field_as_string(table->field[22],
                            proc_table->field[MYSQL_PROC_FIELD_SECURITY_TYPE]);
@@ -7544,7 +7727,7 @@ static int get_schema_stat_record(THD *thd, TABLE_LIST *tables, TABLE *table,
         DBUG_ASSERT(MY_TEST(key_info->flags & HA_USES_COMMENT) ==
                    (key_info->comment.length > 0));
         if (key_info->flags & HA_USES_COMMENT)
-          table->field[15]->store(key_info->comment.str, 
+          table->field[15]->store(key_info->comment.str,
                                   key_info->comment.length, cs);
 
         // IGNORED column
@@ -7776,7 +7959,7 @@ static int get_schema_constraints_record(THD *thd, TABLE_LIST *tables,
   if (!tables->view)
   {
     /* need any non-SELECT privilege on the table or any of its columns */
-    if (!get_schema_privileges_for_show(thd, tables, TABLE_ACLS & ~SELECT_ACL, 
+    if (!get_schema_privileges_for_show(thd, tables, TABLE_ACLS & ~SELECT_ACL,
                                         true))
       DBUG_RETURN(0);
 
@@ -8995,7 +9178,7 @@ get_referential_constraints_record(THD *thd, TABLE_LIST *tables,
       table->field[2]->store(f_key_info->foreign_id->str,
                              f_key_info->foreign_id->length, cs);
       table->field[3]->store(STRING_WITH_LEN("def"), cs);
-      table->field[4]->store(f_key_info->referenced_db->str, 
+      table->field[4]->store(f_key_info->referenced_db->str,
                              f_key_info->referenced_db->length, cs);
       bool show_ref_table= true;
 #ifndef NO_EMBEDDED_ACCESS_CHECKS
@@ -9620,7 +9803,7 @@ int make_schema_select(THD *thd, SELECT_LEX *sel,
   Optimize reading from an I_S table.
 
   @detail
-    This function prepares a plan for populating an I_S table with 
+    This function prepares a plan for populating an I_S table with
     get_all_tables().
 
     The plan is in IS_table_read_plan structure, it is saved in
@@ -9629,7 +9812,7 @@ int make_schema_select(THD *thd, SELECT_LEX *sel,
   @return
     false - Ok
     true  - Out Of Memory
-    
+
 */
 
 static bool optimize_for_get_all_tables(THD *thd, TABLE_LIST *tables, COND *cond)
@@ -9646,11 +9829,11 @@ static bool optimize_for_get_all_tables(THD *thd, TABLE_LIST *tables, COND *cond
   tables->is_table_read_plan= plan;
 
   schema_table_idx= get_schema_table_idx(schema_table);
-  tables->table_open_method= get_table_open_method(tables, schema_table, 
+  tables->table_open_method= get_table_open_method(tables, schema_table,
                                                    schema_table_idx);
   DBUG_PRINT("open_method", ("%d", tables->table_open_method));
 
-  /* 
+  /*
     this branch processes SHOW FIELDS, SHOW INDEXES commands.
     see sql_parse.cc, prepare_schema_table() function where
     this values are initialized
@@ -9673,7 +9856,7 @@ static bool optimize_for_get_all_tables(THD *thd, TABLE_LIST *tables, COND *cond
                      plan->lookup_field_vals.db_value.str,
                      plan->lookup_field_vals.table_value.str));
 
-  if (!plan->lookup_field_vals.wild_db_value && 
+  if (!plan->lookup_field_vals.wild_db_value &&
       !plan->lookup_field_vals.wild_table_value)
   {
     /*
@@ -9690,11 +9873,26 @@ static bool optimize_for_get_all_tables(THD *thd, TABLE_LIST *tables, COND *cond
     }
   }
 
+  /* Mark simple queries for fast path */
+  if (is_simple_is_query(thd) &&
+      get_schema_table_idx(schema_table) == SCH_TABLES &&
+      tables->table_open_method == SKIP_OPEN_TABLE)
+  {
+    DBUG_PRINT("info", ("simple query qualifies for I_S fast path"));
+    plan->is_optimized_query= true;
+    SELECT_LEX *sel= thd->lex->current_select;
+    if (sel && sel->limit_params.select_limit &&
+        sel->limit_params.select_limit->const_item() &&
+        sel->limit_params.select_limit->val_int() == 1)
+      plan->is_single_row= true;
+  }
+
+  plan->full_cond= cond;
   if (plan->has_db_lookup_value() && plan->has_table_lookup_value())
     plan->partial_cond= 0;
   else
     plan->partial_cond= make_cond_for_info_schema(thd, cond, tables);
-  
+
 end:
   DBUG_RETURN(0);
 }
@@ -9781,7 +9979,7 @@ bool optimize_schema_tables_reads(JOIN *join)
 
   JOIN_TAB *tab;
   for (tab= first_linear_tab(join, WITHOUT_BUSH_ROOTS, WITH_CONST_TABLES);
-       tab; 
+       tab;
        tab= next_linear_tab(join, tab, WITH_BUSH_ROOTS))
   {
     /*
@@ -9856,7 +10054,7 @@ bool get_schema_tables_result(JOIN *join,
 
   JOIN_TAB *tab;
   for (tab= first_linear_tab(join, WITHOUT_BUSH_ROOTS, WITH_CONST_TABLES);
-       tab; 
+       tab;
        tab= next_linear_tab(join, tab, WITH_BUSH_ROOTS))
   {
     /*
@@ -9905,7 +10103,16 @@ bool get_schema_tables_result(JOIN *join,
       */
       if (table_list->schema_table_state &&
           (!is_subselect || table_list->schema_table_state != executed_place))
+      {
+        IS_table_read_plan *skip_plan= table_list->is_table_read_plan;
+        if (skip_plan &&
+            skip_plan->fp_state != IS_table_read_plan::FP_INACTIVE)
+        {
+          result= 1;
+          break;
+        }
         continue;
+      }
 
       /*
         if table is used in a subselect and
@@ -9918,10 +10125,19 @@ bool get_schema_tables_result(JOIN *join,
         table_list->table->file->extra(HA_EXTRA_RESET_STATE);
         table_list->table->file->ha_delete_all_rows();
         table_list->table->null_row= 0;
+        /* Reset fast-path state for re-execution */
+        if (table_list->is_table_read_plan)
+          table_list->is_table_read_plan->fp_state=
+            IS_table_read_plan::FP_INACTIVE;
       }
       else
+      {
         table_list->table->file->stats.records= 0;
-  
+        if (table_list->is_table_read_plan)
+          table_list->is_table_read_plan->fp_state=
+            IS_table_read_plan::FP_INACTIVE;
+      }
+
       Item *cond= tab->select_cond;
       if (tab->cache_select && tab->cache_select->cond)
       {
@@ -9938,6 +10154,34 @@ bool get_schema_tables_result(JOIN *join,
 
       Switch_to_definer_security_ctx backup_ctx(thd, table_list);
       Check_level_instant_set check_level_save(thd, CHECK_FIELD_IGNORE);
+
+      IS_table_read_plan *plan= table_list->is_table_read_plan;
+      /*
+        Structural eligibility (SCH_TABLES, SKIP_OPEN_TABLE, simple query
+        shape) was already verified in optimize_for_get_all_tables() and
+        encoded in plan->is_optimized_query. Here we check only runtime
+        conditions that cannot be determined at optimization time.
+      */
+      bool use_fast_path= (plan && plan->is_optimized_query &&
+                           !thd->bootstrap && !thd->spcont &&
+                           !is_show_command(thd) &&
+                           join->result &&
+                           thd->lex->sql_command == SQLCOM_SELECT &&
+                           !(join->select_options & SELECT_DESCRIBE) &&
+                           join->table_count == 1 &&
+                           thd->lex->query_tables == table_list &&
+                           !table_list->next_global &&
+                           !table_list->schema_table_state &&
+                           plan->has_db_lookup_value() &&
+                           plan->fp_state ==
+                             IS_table_read_plan::FP_INACTIVE);
+
+      if (use_fast_path)
+      {
+        plan->fp_state= IS_table_read_plan::FP_ACTIVE;
+        plan->projection_fields= join->fields;
+      }
+
       if (table_list->schema_table->fill_table(thd, table_list, cond))
       {
         result= 1;
@@ -9946,8 +10190,46 @@ bool get_schema_tables_result(JOIN *join,
         table_list->schema_table_state= executed_place;
         break;
       }
+
       tab->read_record.table->file= table_list->table->file;
       table_list->schema_table_state= executed_place;
+      if (use_fast_path)
+      {
+        /*
+          fill_table() completed using the fast path. If at least one
+          row matched, schema_table_store_record() already streamed
+          metadata + rows directly to the client. If zero rows
+          matched, metadata was never sent, so send it now (empty
+          result set still needs a column definition packet).
+          Either way, finish with EOF and signal exec_inner to skip
+          its own send_result_set_metadata + do_select.
+        */
+        if (plan->fp_state == IS_table_read_plan::FP_ACTIVE)
+        {
+          List<Item> *meta= plan->projection_fields;
+          List<Item> field_list;
+          if (!meta)
+          {
+            TABLE *fb_table= table_list->table;
+            for (Field **f= fb_table->field; *f; f++)
+            {
+              Item_field *item= new (thd->mem_root) Item_field(thd, *f);
+              field_list.push_back(item);
+            }
+            meta= &field_list;
+          }
+          if (thd->protocol->send_result_set_metadata(
+                meta,
+                Protocol::SEND_NUM_ROWS | Protocol::SEND_EOF))
+          {
+            result= 1;
+            break;
+          }
+          plan->fp_state= IS_table_read_plan::FP_STREAMING;
+        }
+        my_eof(thd);
+        result= 1;
+      }
     }
   }
   thd->pop_internal_handler();
@@ -9969,7 +10251,7 @@ bool get_schema_tables_result(JOIN *join,
                                      Sql_condition::WARN_LEVEL_ERROR,
                                      thd->get_stmt_da()->message());
   }
-  else if (result)
+  else if (result && !thd->get_stmt_da()->is_eof())
     my_error(ER_UNKNOWN_ERROR, MYF(0));
   THD_STAGE_INFO(thd, org_stage);
   DBUG_RETURN(result);
@@ -10008,7 +10290,7 @@ int store_key_cache_table_record(THD *thd, TABLE *table,
     table->field[1]->set_null();
   else
   {
-    table->field[1]->set_notnull(); 
+    table->field[1]->set_notnull();
     table->field[1]->store((long) partitions, TRUE);
   }
 
@@ -10042,7 +10324,7 @@ int run_fill_key_cache_tables(const char *name, KEY_CACHE *key_cache, void *p)
 
   TABLE *table= (TABLE *)p;
   THD *thd= table->in_use;
-  uint partitions= key_cache->partitions;    
+  uint partitions= key_cache->partitions;
   size_t namelen= strlen(name);
   DBUG_ASSERT(partitions <= MAX_KEY_CACHE_PARTITIONS);
 
@@ -11307,7 +11589,7 @@ static bool show_create_trigger_impl(THD *thd, Trigger *trigger)
                    mem_root);
 
   static const Datetime zero_datetime(Datetime::zero());
-  Item_datetime_literal *tmp= (new (mem_root) 
+  Item_datetime_literal *tmp= (new (mem_root)
                                Item_datetime_literal(thd, &zero_datetime, 2));
   tmp->set_name(thd, Lex_cstring(STRING_WITH_LEN("Created")));
   fields.push_back(tmp, mem_root);
