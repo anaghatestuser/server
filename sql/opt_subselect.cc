@@ -4518,6 +4518,9 @@ bool setup_sj_materialization_part2(JOIN_TAB *sjm_tab)
                                    FALSE);
       if (!*ref_key)
         DBUG_RETURN(TRUE);
+      if ((cur_key_part->key_part_flag & HA_BLOB_PART) &&
+          cur_key_part->field->table->s->db_type() == heap_hton)
+        tab_ref->disable_cache= TRUE;
       cur_ref_buff+= cur_key_part->store_length;
     }
     *ref_key= NULL; /* End marker. */
@@ -5032,7 +5035,8 @@ SJ_TMP_TABLE::create_sj_weedout_tmp_table(THD *thd)
       key_part_info->offset= field->offset(table->record[0]);
       key_part_info->length= (uint16) field->key_length();
       key_part_info->type=   (uint8) field->key_type();
-      key_part_info->key_type = FIELDFLAG_BINARY;
+      key_part_info->key_type= FIELDFLAG_BINARY;
+      key_part_info->key_part_flag=  field->key_part_flag();
       if (!using_unique_constraint)
       {
 	if (!(key_field= field->new_key_field(thd->mem_root, table,
