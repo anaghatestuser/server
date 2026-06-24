@@ -1,0 +1,131 @@
+--echo #
+--echo # MDEV-38329: Named Parameters in Invocation of Stored Routines
+--echo #
+
+--echo # Test setup
+delimiter $$;
+CREATE PROCEDURE p1(a INT, b INT, c INT)
+BEGIN
+  SELECT a, b, c;
+END;
+$$
+delimiter ;$$
+
+--echo # All positional (existing behavior)
+CALL p1(1, 2, 3);
+
+--echo # All named
+CALL p1(a => 1, b => 2, c => 3);
+
+--echo # Named in different order
+CALL p1(c => 3, a => 1, b => 2);
+
+--echo # Mixed positional and named
+CALL p1(1, b => 2, c => 3);
+
+--echo # Mixed: first two positional, last named
+CALL p1(1, 2, c => 3);
+
+--echo # Positional after named should fail
+--error ER_PARSE_ERROR
+CALL p1(a => 1, 2, 3);
+
+--echo # Unknown parameter name
+--error ER_SP_UNDECLARED_VAR
+CALL p1(a => 1, b => 2, x => 3);
+
+--echo # Duplicate parameter name
+--error ER_SP_DUP_PARAM
+CALL p1(a => 1, a => 2, b => 3);
+
+--echo # Positional fills 'a', then 'a' again by name
+--error ER_SP_DUP_PARAM
+CALL p1(1, a => 2, c => 3);
+
+DROP PROCEDURE p1;
+
+--echo #
+--echo # Test with default values
+--echo #
+delimiter $$;
+CREATE PROCEDURE p2(a INT, b INT DEFAULT 20, c INT DEFAULT 30)
+BEGIN
+  SELECT a, b, c;
+END;
+$$
+delimiter ;$$
+
+--echo # Skip middle param (use default for b)
+CALL p2(a => 1, c => 3);
+
+--echo # Only required param
+CALL p2(a => 1);
+
+--echo # All named with defaults overridden
+CALL p2(a => 10, b => 20, c => 30);
+
+--echo # Missing required param should fail
+--error ER_SP_WRONG_NO_OF_ARGS
+CALL p2(b => 2, c => 3);
+
+DROP PROCEDURE p2;
+
+--echo #
+--echo # Stored functions with named parameters via AS syntax
+--echo #
+delimiter $$;
+CREATE FUNCTION f1(a INT, b INT, c INT) RETURNS INT
+BEGIN
+  RETURN a * 10000 + b * 100 + c;
+END;
+$$
+delimiter ;$$
+
+--echo # Positional function call
+SELECT f1(1, 2, 3);
+
+--echo # All named via AS
+SELECT f1(1 AS a, 2 AS b, 3 AS c);
+
+--echo # Named in different order via AS
+SELECT f1(3 AS c, 1 AS a, 2 AS b);
+
+--echo # Mixed positional and named
+SELECT f1(1, 2 AS b, 3 AS c);
+
+--echo # Unknown parameter name
+--error ER_SP_UNDECLARED_VAR
+SELECT f1(1 AS a, 2 AS b, 3 AS x);
+
+--echo # Duplicate parameter name
+--error ER_SP_DUP_PARAM
+SELECT f1(1 AS a, 2 AS a, 3 AS b);
+
+DROP FUNCTION f1;
+
+--echo #
+--echo # Stored function with default values
+--echo #
+delimiter $$;
+CREATE FUNCTION f2(a INT, b INT DEFAULT 20, c INT DEFAULT 30) RETURNS INT
+BEGIN
+  RETURN a * 10000 + b * 100 + c;
+END;
+$$
+delimiter ;$$
+
+--echo # Skip middle param (use default for b)
+SELECT f2(1 AS a, 3 AS c);
+
+--echo # Only required param
+SELECT f2(1 AS a);
+
+--echo # Missing required param should fail
+--error ER_SP_WRONG_NO_OF_ARGS
+SELECT f2(2 AS b, 3 AS c);
+
+DROP FUNCTION f2;
+
+--echo #
+--echo # End of tests
+--echo #
