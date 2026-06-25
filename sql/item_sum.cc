@@ -2658,7 +2658,11 @@ Item_sum_bit::Item_sum_bit(THD *thd, Item_sum_bit *item):
   num_values_added(item->num_values_added),
   m_binary_bit_counters(nullptr),
   m_binary_mode(item->m_binary_mode),
-  m_binary_length(item->m_binary_length)
+  m_binary_length(item->m_binary_length),
+  direct_added(item->direct_added),
+  direct_reseted_field(item->direct_reseted_field),
+  direct_sum_is_null(item->direct_sum_is_null),
+  direct_bits(item->direct_bits)
 {
   if (m_binary_mode)
   {
@@ -2675,7 +2679,27 @@ Item_sum_bit::Item_sum_bit(THD *thd, Item_sum_bit *item):
     memcpy(bit_counters, item->bit_counters, sizeof(bit_counters));
   }
   m_str_value.copy(item->m_str_value);
+  direct_str_value.copy(item->direct_str_value);
 }
+
+
+void Item_sum_bit::direct_add(ulonglong add_bits, bool is_null)
+{
+  DBUG_ASSERT(!as_window_function);
+  direct_bits= add_bits;
+  direct_sum_is_null= is_null;
+  direct_added= true;
+}
+
+void Item_sum_bit::direct_add(const String *add_str, bool is_null)
+{
+  DBUG_ASSERT(!as_window_function);
+  if (!is_null && add_str)
+    direct_str_value.copy(*add_str);
+  direct_sum_is_null= is_null;
+  direct_added= true;
+}
+
 
 
 void Item_sum_bit::clear()
@@ -2881,6 +2905,19 @@ bool Item_sum_or::add()
 {
   if (m_binary_mode)
   {
+    if (unlikely(direct_added))
+    {
+      direct_added= FALSE;
+      if (!direct_sum_is_null)
+      {
+        null_value= 0;
+        uchar *acc= (uchar*) m_str_value.ptr();
+        const uchar *val= (const uchar*) direct_str_value.ptr();
+        for (uint i= 0; i < m_binary_length; i++)
+          acc[i]|= val[i];
+      }
+      return 0;
+    }
     StringBuffer<512> arg_buf;
     String *arg= args[0]->val_str(&arg_buf);
     if (!arg) return 0; // NULL - skip
@@ -2896,6 +2933,16 @@ bool Item_sum_or::add()
     const uchar *val= (const uchar*) arg->ptr();
     for (uint i= 0; i < m_binary_length; i++)
       acc[i]|= val[i];
+    return 0;
+  }
+  if (unlikely(direct_added))
+  {
+    direct_added= FALSE;
+    if (!direct_sum_is_null)
+    {
+      null_value= 0;
+      bits|= direct_bits;
+    }
     return 0;
   }
   ulonglong value= (ulonglong) args[0]->val_int();
@@ -2957,6 +3004,19 @@ bool Item_sum_xor::add()
 {
   if (m_binary_mode)
   {
+    if (unlikely(direct_added))
+    {
+      direct_added= FALSE;
+      if (!direct_sum_is_null)
+      {
+        null_value= 0;
+        uchar *acc= (uchar*) m_str_value.ptr();
+        const uchar *val= (const uchar*) direct_str_value.ptr();
+        for (uint i= 0; i < m_binary_length; i++)
+          acc[i]^= val[i];
+      }
+      return 0;
+    }
     StringBuffer<512> arg_buf;
     String *arg= args[0]->val_str(&arg_buf);
     if (!arg) return 0; // NULL - skip
@@ -2972,6 +3032,16 @@ bool Item_sum_xor::add()
     const uchar *val= (const uchar*) arg->ptr();
     for (uint i= 0; i < m_binary_length; i++)
       acc[i]^= val[i];
+    return 0;
+  }
+  if (unlikely(direct_added))
+  {
+    direct_added= FALSE;
+    if (!direct_sum_is_null)
+    {
+      null_value= 0;
+      bits^= direct_bits;
+    }
     return 0;
   }
   ulonglong value= (ulonglong) args[0]->val_int();
@@ -3045,6 +3115,19 @@ bool Item_sum_and::add()
 {
   if (m_binary_mode)
   {
+    if (unlikely(direct_added))
+    {
+      direct_added= FALSE;
+      if (!direct_sum_is_null)
+      {
+        null_value= 0;
+        uchar *acc= (uchar*) m_str_value.ptr();
+        const uchar *val= (const uchar*) direct_str_value.ptr();
+        for (uint i= 0; i < m_binary_length; i++)
+          acc[i]&= val[i];
+      }
+      return 0;
+    }
     StringBuffer<512> arg_buf;
     String *arg= args[0]->val_str(&arg_buf);
     if (!arg) return 0; // NULL - skip
@@ -3060,6 +3143,16 @@ bool Item_sum_and::add()
     const uchar *val= (const uchar*) arg->ptr();
     for (uint i= 0; i < m_binary_length; i++)
       acc[i]&= val[i];
+    return 0;
+  }
+  if (unlikely(direct_added))
+  {
+    direct_added= FALSE;
+    if (!direct_sum_is_null)
+    {
+      null_value= 0;
+      bits&= direct_bits;
+    }
     return 0;
   }
   ulonglong value= (ulonglong) args[0]->val_int();
@@ -3265,6 +3358,23 @@ void Item_sum_bit::reset_field()
 {
   if (m_binary_mode)
   {
+    if (unlikely(direct_added))
+    {
+      direct_added= FALSE;
+      direct_reseted_field= TRUE;
+      null_value= direct_sum_is_null;
+      if (null_value)
+      {
+        result_field->set_null();
+        result_field->reset();
+      }
+      else
+      {
+        result_field->set_notnull();
+        result_field->store(direct_str_value.ptr(), direct_str_value.length(), &my_charset_bin);
+      }
+      return;
+    }
     reset_and_add();
     if (null_value)
     {
@@ -3276,6 +3386,19 @@ void Item_sum_bit::reset_field()
       result_field->set_notnull();
       result_field->store(m_str_value.ptr(), m_str_value.length(), &my_charset_bin);
     }
+    return;
+  }
+  if (unlikely(direct_added))
+  {
+    direct_added= FALSE;
+    direct_reseted_field= TRUE;
+    null_value= direct_sum_is_null;
+    bits= null_value ? reset_bits : direct_bits;
+    if (null_value)
+      result_field->set_null();
+    else
+      result_field->set_notnull();
+    int8store(result_field->ptr, bits);
     return;
   }
   reset_and_add();
@@ -3293,12 +3416,23 @@ void Item_sum_bit::update_field()
     if (!result_field->is_null())
     {
       m_str_value.copy(*res);
+      if (unlikely(direct_added || direct_reseted_field))
+      {
+        direct_added= TRUE;
+        direct_reseted_field= FALSE;
+      }
       add();
       result_field->set_notnull();
       result_field->store(m_str_value.ptr(), m_str_value.length(), &my_charset_bin);
     }
     else
     {
+      reset_binary_accumulator();
+      if (unlikely(direct_added || direct_reseted_field))
+      {
+        direct_added= TRUE;
+        direct_reseted_field= FALSE;
+      }
       add();
       if (!null_value)
       {
@@ -3313,8 +3447,21 @@ void Item_sum_bit::update_field()
   // the result of the bit function becomes erroneous.
   DBUG_ASSERT(!as_window_function);
   uchar *res=result_field->ptr;
-  bits= uint8korr(res);
+  if (unlikely(direct_added || direct_reseted_field))
+  {
+    direct_added= TRUE;
+    direct_reseted_field= FALSE;
+    bits= result_field->is_null() ? reset_bits : uint8korr(res);
+  }
+  else
+  {
+    bits= uint8korr(res);
+  }
   add();
+  if (null_value)
+    result_field->set_null();
+  else
+    result_field->set_notnull();
   int8store(res, bits);
 }
 

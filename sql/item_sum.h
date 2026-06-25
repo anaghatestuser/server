@@ -1262,7 +1262,8 @@ public:
     Item_sum_int(thd, item_par), reset_bits(reset_arg), bits(reset_arg),
     as_window_function(FALSE), num_values_added(0),
     m_binary_bit_counters(nullptr), m_binary_mode(FALSE),
-    m_binary_length(0) {}
+    m_binary_length(0), direct_added(FALSE), direct_reseted_field(FALSE),
+    direct_sum_is_null(FALSE), direct_bits(0) {}
   Item_sum_bit(THD *thd, Item_sum_bit *item);
   enum Sumfunctype sum_func () const override { return SUM_BIT_FUNC;}
   void clear() override;
@@ -1286,6 +1287,8 @@ public:
     m_binary_bit_counters= nullptr;
     if (as_window_function)
       clear_as_window();
+    direct_added= FALSE;
+    direct_reseted_field= FALSE;
     Item_sum_int::cleanup();
   }
   void setup_window_func(THD *thd, Window_spec *window_spec) override;
@@ -1312,6 +1315,8 @@ public:
   {
     return true;
   }
+  void direct_add(ulonglong add_bits, bool is_null);
+  void direct_add(const String *add_str, bool is_null);
 
 protected:
   enum bit_counters { NUM_BIT_COUNTERS= 64 };
@@ -1336,6 +1341,11 @@ protected:
   String m_str_value;    // binary accumulator
   uint m_binary_length;  // byte length of binary operand
   virtual void reset_binary_accumulator() {}
+  bool direct_added;
+  bool direct_reseted_field;
+  bool direct_sum_is_null;
+  ulonglong direct_bits;
+  String direct_str_value;
 };
 
 

@@ -2191,13 +2191,63 @@ int spider_db_fetch_for_item_sum_func(
         row->next();
       }
       break;
+    case Item_sum::SUM_BIT_FUNC:
+      {
+        Item_sum_bit *item_sum_bit = (Item_sum_bit *) item_sum;
+        if (item_sum_bit->result_type() == STRING_RESULT)
+        {
+          if (row->is_null())
+          {
+            item_sum_bit->direct_add((const String *) NULL, TRUE);
+          }
+          else
+          {
+            char buf[MAX_FIELD_WIDTH];
+            spider_string tmp_str(buf, MAX_FIELD_WIDTH, share->access_charset);
+            tmp_str.init_calc_mem(SPD_MID_DB_FETCH_FOR_ITEM_SUM_FUNC_3);
+            tmp_str.length(0);
+            if ((error_num = row->append_to_str(&tmp_str)))
+              DBUG_RETURN(error_num);
+            item_sum_bit->direct_add(tmp_str.get_str(), FALSE);
+          }
+        }
+        else
+        {
+          /*
+           * row->val_int() uses atoi() which is a 32-bit signed parser and
+           * overflows silently for BIGINT UNSIGNED values > INT_MAX.
+           * BIT_AND/OR/XOR operate on ulonglong (up to ULONGLONG_MAX), so
+           * we must parse the raw string with my_strtoll10() which correctly
+           * handles the full 64-bit unsigned range.
+           */
+          if (row->is_null())
+          {
+            item_sum_bit->direct_add((ulonglong) 0, TRUE);
+          }
+          else
+          {
+            char buf[MAX_FIELD_WIDTH];
+            spider_string tmp_str(buf, MAX_FIELD_WIDTH, share->access_charset);
+            tmp_str.init_calc_mem(SPD_MID_DB_FETCH_FOR_ITEM_SUM_FUNC_3);
+            tmp_str.length(0);
+            if ((error_num = row->append_to_str(&tmp_str)))
+              DBUG_RETURN(error_num);
+            int conv_error= 0;
+            ulonglong bits= (ulonglong) my_strtoll10(tmp_str.ptr(),
+                                                     (char **) NULL,
+                                                     &conv_error);
+            item_sum_bit->direct_add(bits, FALSE);
+          }
+        }
+        row->next();
+      }
+      break;
     case Item_sum::COUNT_DISTINCT_FUNC:
     case Item_sum::SUM_DISTINCT_FUNC:
     case Item_sum::AVG_FUNC:
     case Item_sum::AVG_DISTINCT_FUNC:
     case Item_sum::STD_FUNC:
     case Item_sum::VARIANCE_FUNC:
-    case Item_sum::SUM_BIT_FUNC:
     case Item_sum::UDF_SUM_FUNC:
     case Item_sum::GROUP_CONCAT_FUNC:
     default:
