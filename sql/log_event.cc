@@ -97,8 +97,8 @@ TYPELIB binlog_checksum_typelib= CREATE_TYPELIB_FOR(binlog_checksum_type_names);
    The checksum-aware servers extract FD's version to decide whether the FD event
    carries checksum info.
 
-   TODO: correct the constant when it has been determined
-   (which main tree to push and when)
+   TODO: correct the constant when it has been determined 
+   (which main tree to push and when) 
 */
 const Version checksum_version_split_mysql(5, 6, 1);
 const Version checksum_version_split_mariadb(5, 3, 0);
@@ -405,8 +405,8 @@ query_event_uncompress(const Format_description_log_event *description_event,
     *newlen+= BINLOG_CHECKSUM_LEN;
   
   uint32 alloc_size= (uint32)ALIGN_SIZE(*newlen);
-
-  if (alloc_size <= buf_size)
+  
+  if (alloc_size <= buf_size) 
     new_dst= buf;
   else 
   {
@@ -3532,28 +3532,28 @@ bool Annotate_rows_log_event::is_valid() const
 
 /**
   @page How replication of field metadata works.
-
-  When a table map is created, the master first calls
-  Table_map_log_event::save_field_metadata() which calculates how many
-  values will be in the field metadata. Only those fields that require the
-  extra data are added. The method also loops through all of the fields in
+  
+  When a table map is created, the master first calls 
+  Table_map_log_event::save_field_metadata() which calculates how many 
+  values will be in the field metadata. Only those fields that require the 
+  extra data are added. The method also loops through all of the fields in 
   the table calling the method Field::save_field_metadata() which returns the
   values for the field that will be saved in the metadata and replicated to
   the slave. Once all fields have been processed, the table map is written to
   the binlog adding the size of the field metadata and the field metadata to
   the end of the body of the table map.
 
-  When a table map is read on the slave, the field metadata is read from the
-  table map and passed to the table_def class constructor which saves the
-  field metadata from the table map into an array based on the type of the
-  field. Field metadata values not present (those fields that do not use extra
-  data) in the table map are initialized as zero (0). The array size is the
+  When a table map is read on the slave, the field metadata is read from the 
+  table map and passed to the table_def class constructor which saves the 
+  field metadata from the table map into an array based on the type of the 
+  field. Field metadata values not present (those fields that do not use extra 
+  data) in the table map are initialized as zero (0). The array size is the 
   same as the columns for the table on the slave.
 
   Additionally, values saved for field metadata on the master are saved as a 
   string of bytes (uchar) in the binlog. A field may require 1 or more bytes
-  to store the information. In cases where values require multiple bytes
-  (e.g. values > 255), the endian-safe methods are used to properly encode
+  to store the information. In cases where values require multiple bytes 
+  (e.g. values > 255), the endian-safe methods are used to properly encode 
   the values on the master and decode them on the slave. When the field
   metadata values are captured on the slave, they are stored in an array of
   type uint16. This allows the least number of casts to prevent casting bugs
