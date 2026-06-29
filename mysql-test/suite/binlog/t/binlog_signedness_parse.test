@@ -17,6 +17,7 @@
 --source include/test_db_charset_latin1.inc
 
 RESET MASTER;
+SET @old_metadata= @@GLOBAL.binlog_row_metadata;
 SET GLOBAL binlog_row_metadata = FULL;
 
 --let $MYSQLD_DATADIR= `select @@datadir`
@@ -78,5 +79,5 @@ INSERT INTO t1(c_signed) VALUES(-1);
 DROP TABLE t1;
 RESET MASTER;
 
-SET GLOBAL binlog_row_metadata = NO_LOG;
+SET GLOBAL binlog_row_metadata = @old_metadata;
 --source include/test_db_charset_restore.inc
