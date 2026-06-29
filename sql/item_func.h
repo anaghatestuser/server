@@ -109,7 +109,8 @@ public:
                   JSON_EXTRACT_FUNC, JSON_VALID_FUNC, ROWNUM_FUNC,
                   CASE_SEARCHED_FUNC, // Used by ColumnStore/Spider
                   CASE_SIMPLE_FUNC,   // Used by ColumnStore/spider,
-                  DATE_FUNC, YEAR_FUNC, SUBSTR_FUNC, LEFT_FUNC
+                  DATE_FUNC, YEAR_FUNC, SUBSTR_FUNC, LEFT_FUNC,
+                  GROUPING_FUNC
                 };
 
   /*
@@ -1327,6 +1328,31 @@ public:
   { return get_date_from_int(thd, ltime, fuzzydate); }
   const Type_handler *type_handler() const override= 0;
   bool fix_length_and_dec(THD *thd) override { return FALSE; }
+};
+
+
+class Item_func_grouping final : public Item_int_func
+{
+  List<Item> args;
+  Dynamic_array<int> min_rollup_levels;
+
+public:
+  Item_func_grouping(THD *thd, List<Item> &args): Item_int_func(thd, args), args(args), min_rollup_levels(thd->mem_root) {}
+
+
+  longlong val_int() override;
+  const Type_handler *type_handler() const override
+  { return &type_handler_slonglong; }
+  enum Functype functype() const override { return GROUPING_FUNC; }
+  LEX_CSTRING func_name_cstring() const override
+  {
+    static LEX_CSTRING sum_name= {STRING_WITH_LEN("grouping") };
+    return sum_name;
+  }
+
+protected:
+  Item *shallow_copy(THD *thd) const override
+  { return get_item_copy<Item_func_grouping>(thd, this); }
 };
 
 

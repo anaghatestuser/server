@@ -836,6 +836,7 @@ String *Item_int_func::val_str(String *str)
   return str;
 }
 
+longlong Item_func_grouping::val_int() { return 0; }
 
 bool Item_func_connection_id::fix_length_and_dec(THD *thd)
 {
