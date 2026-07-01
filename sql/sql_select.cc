@@ -30607,6 +30607,14 @@ bool JOIN::rollup_init()
   Item *item;
   while ((item= it++))
   {
+    if (item->type() == Item::FUNC_ITEM &&
+        ((Item_func *) item)->functype() == Item_func::GROUPING_FUNC)
+    {
+      Item_func_grouping *grouping= (Item_func_grouping *) item;
+      if (grouping->setup_rollup(thd, group_list, send_group_parts))
+        return true;
+      grouping_funcs.push_back(grouping, thd->mem_root);
+    }
     ORDER *group_tmp;
     bool found_in_group= 0;
 
@@ -30822,6 +30830,16 @@ bool JOIN::rollup_make_fields(List<Item> &fields_arg, List<Item> &sel_fields,
   return 0;
 }
 
+void JOIN::rollup_set_level(uint level)
+{
+  List_iterator<Item_func_grouping> it(grouping_funcs);
+  Item_func_grouping *grouping;
+  while ((grouping= it++))
+  {
+    grouping->set_current_rollup_level(level);
+  }
+}
+
 /**
   Send all rollup levels higher than the current one to the client.
 
@@ -30846,6 +30864,7 @@ int JOIN::rollup_send_data(uint idx)
   uint i;
   for (i= send_group_parts ; i-- > idx ; )
   {
+    rollup_set_level(i);
     int res= 0;
     /* Get reference pointers to sum functions in place */
     copy_ref_ptr_array(ref_ptrs, rollup.ref_pointer_arrays[i]);
@@ -30859,6 +30878,7 @@ int JOIN::rollup_send_data(uint idx)
         send_records++;
     }
   }
+  rollup_set_level(send_group_parts);
   /* Restore ref_pointer_array */
   set_items_ref_array(current_ref_ptrs);
   return 0;

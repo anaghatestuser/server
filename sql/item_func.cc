@@ -836,7 +836,49 @@ String *Item_int_func::val_str(String *str)
   return str;
 }
 
-longlong Item_func_grouping::val_int() { return 0; }
+
+bool Item_func_grouping::setup_rollup(THD *thd, ORDER *group_list,
+                                      uint send_group_parts)
+{
+  if (!(min_rollup_levels= thd->alloc<uint>(arg_count)))
+  {
+    return true;
+  }
+
+  for (uint i= 0; i < arg_count; i++)
+  {
+    uint gp= 0;
+    ORDER *g;
+    for (g= group_list; g; g= g->next, gp++)
+    {
+      if (args[i]->eq(*g->item, 0))
+        break;
+    }
+    if (!g)
+    {
+      my_error(ER_FIELD_IN_GROUPING_NOT_GROUP_BY, MYF(0),
+               args[i]->full_name());
+      return true;
+    }
+    min_rollup_levels[i]= gp;
+  }
+
+  return false;
+}
+
+
+longlong Item_func_grouping::val_int()
+{
+  longlong result= 0;
+  for (uint i= 0; i < arg_count; i++)
+  {
+    if (current_level <= min_rollup_levels[i])
+    {
+      result+= 1ULL << (arg_count - i - 1);
+    }
+  }
+  return result;
+}
 
 bool Item_func_connection_id::fix_length_and_dec(THD *thd)
 {

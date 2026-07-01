@@ -1333,13 +1333,14 @@ public:
 
 class Item_func_grouping final : public Item_int_func
 {
-  List<Item> args;
-  Dynamic_array<int> min_rollup_levels;
+  uint *min_rollup_levels;
+  uint current_level;
 
 public:
-  Item_func_grouping(THD *thd, List<Item> &args): Item_int_func(thd, args), args(args), min_rollup_levels(thd->mem_root) {}
+  Item_func_grouping(THD *thd, List<Item> &args) : Item_int_func(thd, args) {}
 
-
+  bool setup_rollup(THD *thd, ORDER *group_list, uint send_group_parts);
+  void set_current_rollup_level(uint level) { current_level= level; }
   longlong val_int() override;
   const Type_handler *type_handler() const override
   { return &type_handler_slonglong; }
