@@ -1814,6 +1814,7 @@ namespace Show {
 
 static ST_FIELD_INFO vector_indexes_fields[] =
 {
+  Column("TABLE_CATALOG",     Varchar(64),   NOT_NULL),
   Column("TABLE_SCHEMA",      Varchar(64),   NOT_NULL),
   Column("TABLE_NAME",        Varchar(64),   NOT_NULL),
   Column("INDEX_NAME",        Varchar(64),   NOT_NULL),
@@ -1830,6 +1831,21 @@ static ST_FIELD_INFO vector_indexes_fields[] =
 
 } //end namespace
 
+enum vector_indexes_fields_enum
+{
+  TABLE_CATALOG,
+  TABLE_SCHEMA,
+  TABLE_NAME,
+  INDEX_NAME,
+  VECTOR_DIMENSIONS,
+  INDEX_SIZE,
+  TOTAL_NODES,
+  CACHED_NODES,
+  DELETED_ROWS,
+  SUBDIST_ENABLED,
+  MEMORY_SIZE,
+  CACHE_OVERFLOWS
+};
 
 static int get_schema_vector_indexes_record(THD *thd, TABLE_LIST *tables,
                        TABLE *out_table, bool res, const LEX_CSTRING *db_name,
@@ -1837,21 +1853,6 @@ static int get_schema_vector_indexes_record(THD *thd, TABLE_LIST *tables,
 {
   if (res)
     return 0;
-
-  enum vector_indexes_fields_enum
-  {
-    TABLE_SCHEMA,
-    TABLE_NAME,
-    INDEX_NAME,
-    VECTOR_DIMENSIONS,
-    INDEX_SIZE,
-    TOTAL_NODES,
-    CACHED_NODES,
-    DELETED_ROWS,
-    SUBDIST_ENABLED,
-    MEMORY_SIZE,
-    CACHE_OVERFLOWS
-  };
 
   TABLE *base_table= tables->table;
   TABLE_SHARE *share= base_table->s;
@@ -1866,7 +1867,8 @@ static int get_schema_vector_indexes_record(THD *thd, TABLE_LIST *tables,
   CHARSET_INFO *cs= system_charset_info;
   restore_record(out_table, s->default_values);
 
-  // TABLE_SCHEMA, TABLE_NAME, INDEX_NAME
+  // TABLE_CATALOG, TABLE_SCHEMA, TABLE_NAME, INDEX_NAME
+  out_table->field[TABLE_CATALOG]->store(STRING_WITH_LEN("def"), cs);
   out_table->field[TABLE_SCHEMA]->store(db_name->str, db_name->length, cs);
   out_table->field[TABLE_NAME]->store(table_name->str, table_name->length, cs);
   out_table->field[INDEX_NAME]->store(key->name.str, key->name.length, cs);
@@ -1960,8 +1962,8 @@ static int vector_indexes_init(void *p)
   schema->fields_info= Show::vector_indexes_fields;
   schema->fill_table= get_all_tables;
   schema->process_table= get_schema_vector_indexes_record;
-  schema->idx_field1= 0; 
-  schema->idx_field2= 1;
+  schema->idx_field1= TABLE_SCHEMA;
+  schema->idx_field2= TABLE_NAME;
   schema->i_s_requested_object= OPEN_TABLE_ONLY | OPTIMIZE_I_S_TABLE;
   return 0;
 }
