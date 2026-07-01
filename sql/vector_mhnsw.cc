@@ -1860,6 +1860,14 @@ static int get_schema_vector_indexes_record(THD *thd, TABLE_LIST *tables,
   if (!share->hlindexes())
     return 0;
 
+  /*
+    base_table->file == NULL means the table wasn't opened in the engine,
+    meaning none of the OPEN_FULL_TABLE fields were queried
+  */
+  if (!base_table->hlindex && base_table->file &&
+      base_table->hlindex_open(base_table->s->keys))
+    return 0;
+
   KEY *key= &share->key_info[share->keys];
   if (key->algorithm != HA_KEY_ALG_VECTOR)
     return 0;
