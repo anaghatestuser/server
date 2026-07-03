@@ -3771,6 +3771,7 @@ public:
 
 #ifdef MYSQL_SERVER
   bool write() override;
+  bool is_part_of_group() override { return 1; }
   static int make_compatible_event(String *packet, bool *need_dummy_event,
                                     ulong ev_offset, enum enum_binlog_checksum_alg checksum_alg);
   static bool peek(const uchar *event_start, size_t event_len,
