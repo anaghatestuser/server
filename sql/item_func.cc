@@ -839,10 +839,31 @@ String *Item_int_func::val_str(String *str)
 
 bool Item_func_grouping::fix_fields(THD *thd, Item **ref)
 {
-  if (Item_int_func::fix_fields(thd, ref)) {
+  if (Item_func::fix_fields(thd, ref))
+    return true;
+
+  SELECT_LEX *curr_sel= thd->lex->current_select;
+
+  // longlong is 64 bits, so we can represent a maximum of 64 arguments
+  if (arg_count > 64)
+  {
+    my_error(ER_TOO_MANY_ARGS, MYF(0), "GROUPING", arg_count, "64");
     return true;
   }
-  thd->lex->current_select->join->grouping_funcs.push_back(this);
+
+  curr_sel->join->grouping_funcs.push_back(this);
+
+  // GROUPING is only allowed where sum functions are allowed
+  // i.e. in clauses evaluated after grouping (SELECT list, HAVING, ORDER BY),
+  // but not in WHERE, GROUP BY, JOIN
+  if (!curr_sel || !(thd->lex->allow_sum_func.is_overlapping(
+                       curr_sel->name_visibility_map)))
+  {
+    my_message(ER_INVALID_GROUP_FUNC_USE,
+               ER_THD(thd, ER_INVALID_GROUP_FUNC_USE), MYF(0));
+    return true;
+  }
+
   return false;
 }
 
