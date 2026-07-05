@@ -1926,7 +1926,7 @@ bool JOIN::prepare_stage2()
     goto err;
   }
 #endif
-  if (select_lex->olap == ROLLUP_TYPE && (rollup_init() || rollup_setup_grouping()))
+  if (select_lex->olap == ROLLUP_TYPE && (rollup_init() || rollup_setup_grouping_funcs()))
     goto err;
   if (alloc_func_list() ||
       make_sum_func_list(all_fields, fields_list, false))
@@ -30823,13 +30823,13 @@ bool JOIN::rollup_make_fields(List<Item> &fields_arg, List<Item> &sel_fields,
 }
 
 
-bool JOIN::rollup_setup_grouping()
+bool JOIN::rollup_setup_grouping_funcs()
 {
   List_iterator<Item_func_grouping> it(grouping_funcs);
   Item_func_grouping *item;
   while ((item= it++))
   {
-    if (item->setup_rollup(thd, group_list, send_group_parts))
+    if (item->resolve_args(thd, group_list, send_group_parts))
       return true;
   }
   return false;
