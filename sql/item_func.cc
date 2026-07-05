@@ -837,6 +837,16 @@ String *Item_int_func::val_str(String *str)
 }
 
 
+bool Item_func_grouping::fix_fields(THD *thd, Item **ref)
+{
+  if (Item_int_func::fix_fields(thd, ref)) {
+    return true;
+  }
+  thd->lex->current_select->join->grouping_funcs.push_back(this);
+  return false;
+}
+
+
 bool Item_func_grouping::setup_rollup(THD *thd, ORDER *group_list,
                                       uint send_group_parts)
 {

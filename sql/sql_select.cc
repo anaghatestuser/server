@@ -1926,7 +1926,7 @@ bool JOIN::prepare_stage2()
     goto err;
   }
 #endif
-  if (select_lex->olap == ROLLUP_TYPE && rollup_init())
+  if (select_lex->olap == ROLLUP_TYPE && (rollup_init() || rollup_setup_grouping()))
     goto err;
   if (alloc_func_list() ||
       make_sum_func_list(all_fields, fields_list, false))
@@ -30607,14 +30607,6 @@ bool JOIN::rollup_init()
   Item *item;
   while ((item= it++))
   {
-    if (item->type() == Item::FUNC_ITEM &&
-        ((Item_func *) item)->functype() == Item_func::GROUPING_FUNC)
-    {
-      Item_func_grouping *grouping= (Item_func_grouping *) item;
-      if (grouping->setup_rollup(thd, group_list, send_group_parts))
-        return true;
-      grouping_funcs.push_back(grouping, thd->mem_root);
-    }
     ORDER *group_tmp;
     bool found_in_group= 0;
 
@@ -30830,6 +30822,20 @@ bool JOIN::rollup_make_fields(List<Item> &fields_arg, List<Item> &sel_fields,
   return 0;
 }
 
+
+bool JOIN::rollup_setup_grouping()
+{
+  List_iterator<Item_func_grouping> it(grouping_funcs);
+  Item_func_grouping *item;
+  while ((item= it++))
+  {
+    if (item->setup_rollup(thd, group_list, send_group_parts))
+      return true;
+  }
+  return false;
+}
+
+
 void JOIN::rollup_set_level(uint level)
 {
   List_iterator<Item_func_grouping> it(grouping_funcs);
@@ -30839,6 +30845,7 @@ void JOIN::rollup_set_level(uint level)
     grouping->set_current_rollup_level(level);
   }
 }
+
 
 /**
   Send all rollup levels higher than the current one to the client.
