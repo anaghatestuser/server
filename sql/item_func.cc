@@ -900,12 +900,15 @@ bool Item_func_grouping::setup_rollup(THD *thd, ORDER *group_list,
 
 longlong Item_func_grouping::val_int()
 {
+  if (!min_rollup_levels)
+    return 0;
+
   longlong result= 0;
   for (uint i= 0; i < arg_count; i++)
   {
     if (current_level <= min_rollup_levels[i])
     {
-      result+= 1ULL << (arg_count - i - 1);
+      result|= 1ULL << (arg_count - i - 1);
     }
   }
   return result;

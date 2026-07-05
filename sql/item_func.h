@@ -1337,7 +1337,7 @@ class Item_func_grouping final : public Item_int_func
   uint current_level;
 
 public:
-  Item_func_grouping(THD *thd, List<Item> &args) : Item_int_func(thd, args) {}
+  Item_func_grouping(THD *thd, List<Item> &args) : Item_int_func(thd, args), min_rollup_levels(NULL), current_level(0) {}
 
   bool fix_fields(THD *thd, Item **ref) override;
   bool setup_rollup(THD *thd, ORDER *group_list, uint send_group_parts);
