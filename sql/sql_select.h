@@ -1812,7 +1812,6 @@ public:
   bool subq_exit_fl;
   
   ROLLUP rollup;				///< Used with rollup
-  List<Item_func_grouping> grouping_funcs;
 
   bool mixed_implicit_grouping;
   bool select_distinct;				///< Set if SELECT DISTINCT

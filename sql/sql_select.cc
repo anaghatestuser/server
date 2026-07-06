@@ -30825,7 +30825,7 @@ bool JOIN::rollup_make_fields(List<Item> &fields_arg, List<Item> &sel_fields,
 
 bool JOIN::rollup_setup_grouping_funcs()
 {
-  List_iterator<Item_func_grouping> it(grouping_funcs);
+  List_iterator<Item_func_grouping> it(select_lex->grouping_func_list);
   Item_func_grouping *item;
   while ((item= it++))
   {
@@ -30838,7 +30838,7 @@ bool JOIN::rollup_setup_grouping_funcs()
 
 void JOIN::rollup_set_level(uint level)
 {
-  List_iterator<Item_func_grouping> it(grouping_funcs);
+  List_iterator<Item_func_grouping> it(select_lex->grouping_func_list);
   Item_func_grouping *grouping;
   while ((grouping= it++))
   {

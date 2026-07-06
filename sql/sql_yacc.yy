@@ -11588,9 +11588,11 @@ udf_expr:
 grouping_operation:
           GROUPING_SYM '(' expr_list ')'
           {
-            $$= new (thd->mem_root) Item_func_grouping(thd, *$3);
-            if (unlikely($$ == NULL))
+            Item_func_grouping *i1= new (thd->mem_root) Item_func_grouping(thd, *$3);
+            if (unlikely(i1 == NULL))
               MYSQL_YYABORT;
+            Select->add_grouping_func_to_list(thd, i1);
+            $$= i1;
           }
         ;
 
