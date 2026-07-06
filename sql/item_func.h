@@ -1337,10 +1337,14 @@ class Item_func_grouping final : public Item_int_func
   uint current_level;
 
 public:
-  Item_func_grouping(THD *thd, List<Item> &args) : Item_int_func(thd, args), min_rollup_levels(NULL), current_level(0) {}
+  Item_func_grouping(THD *thd, List<Item> &args)
+      : Item_int_func(thd, args), min_rollup_levels(NULL),
+        current_level(UINT_MAX)
+  {
+  }
 
   bool fix_fields(THD *thd, Item **ref) override;
-  bool resolve_args(THD *thd, ORDER *group_list, uint send_group_parts);
+  bool resolve_args(THD *thd, ORDER *group_list);
   void set_current_rollup_level(uint level) { current_level= level; }
   longlong val_int() override;
   const Type_handler *type_handler() const override

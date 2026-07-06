@@ -30829,7 +30829,7 @@ bool JOIN::rollup_setup_grouping_funcs()
   Item_func_grouping *item;
   while ((item= it++))
   {
-    if (item->resolve_args(thd, group_list, send_group_parts))
+    if (item->resolve_args(thd, group_list))
       return true;
   }
   return false;
@@ -30917,6 +30917,7 @@ int JOIN::rollup_write_data(uint idx, TMP_TABLE_PARAM *tmp_table_param_arg,
   uint i;
   for (i= send_group_parts ; i-- > idx ; )
   {
+    rollup_set_level(i);
     /* Get reference pointers to sum functions in place */
     copy_ref_ptr_array(ref_ptrs, rollup.ref_pointer_arrays[i]);
     if ((!having || having->val_bool()))
@@ -30941,6 +30942,7 @@ int JOIN::rollup_write_data(uint idx, TMP_TABLE_PARAM *tmp_table_param_arg,
       }
     }
   }
+  rollup_set_level(send_group_parts);
   /* Restore ref_pointer_array */
   set_items_ref_array(current_ref_ptrs);
   return 0;

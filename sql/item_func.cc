@@ -853,8 +853,7 @@ bool Item_func_grouping::fix_fields(THD *thd, Item **ref)
 }
 
 
-bool Item_func_grouping::resolve_args(THD *thd, ORDER *group_list,
-                                      uint send_group_parts)
+bool Item_func_grouping::resolve_args(THD *thd, ORDER *group_list)
 {
   if (!(min_rollup_levels= thd->alloc<uint>(arg_count)))
   {
