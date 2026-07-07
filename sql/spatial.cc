@@ -472,7 +472,7 @@ Geometry *Geometry::create_from_wkb(Geometry_buffer *buffer,
   uint32 geom_type;
   Geometry *geom;
 
-  if (len < WKB_HEADER_SIZE)
+  if (len < WKB_HEADER_SIZE || (uchar) wkb[0] > wkb_ndr)
     return NULL;
   wkbByteOrder bo= (wkbByteOrder)wkb[0];
   geom_type= wkb_get_uint(wkb+1, bo);
@@ -2527,6 +2527,9 @@ uint Gis_multi_line_string::init_from_wkb(const char *wkb, uint len,
     Gis_line_string ls;
     int ls_len;
 
+    if ((uchar) wkb[0] > wkb_ndr) /* invalid */
+      return 0;
+
     if ((len < WKB_HEADER_SIZE) ||
         res->reserve(WKB_HEADER_SIZE, 512))
       return 0;
@@ -2898,8 +2901,9 @@ uint Gis_multi_polygon::init_from_wkb(const char *wkb, uint len,
     Gis_polygon p;
     int p_len;
 
-    if (len < WKB_HEADER_SIZE ||
-        res->reserve(WKB_HEADER_SIZE, 512))
+    if (len < WKB_HEADER_SIZE
+        || (uchar) wkb[0] > wkb_ndr
+        || res->reserve(WKB_HEADER_SIZE, 512))
       return 0;
     res->q_append((char) wkb_ndr);
     res->q_append((uint32) wkb_polygon);
@@ -3339,10 +3343,9 @@ uint Gis_geometry_collection::init_from_opresult(String *bin,
                                                  const char *opres,
                                                  uint res_len)
 {
-  const char *opres_orig= opres;
   Geometry_buffer buffer;
   Geometry *geom;
-  int g_len;
+  uint g_len, result= 0;
   uint32 wkb_type;
   int no_pos= bin->length();
   uint32 n_objects= 0;
@@ -3354,7 +3357,7 @@ uint Gis_geometry_collection::init_from_opresult(String *bin,
   if (res_len == 0)
   {
     /* Special case of GEOMETRYCOLLECTION EMPTY. */
-    opres+= 1;
+    result= 1;
     goto empty_geom;
   }
   
@@ -3379,11 +3382,12 @@ uint Gis_geometry_collection::init_from_opresult(String *bin,
       return 0;
     opres+= g_len;
     res_len-= g_len;
+    result+= g_len;
     n_objects++;
   }
 empty_geom:
   bin->write_at_position(no_pos, n_objects);
-  return (uint) (opres - opres_orig);
+  return result;
 }
 
 
@@ -3409,8 +3413,9 @@ uint Gis_geometry_collection::init_from_wkb(const char *wkb, uint len,
     int g_len;
     uint32 wkb_type;
 
-    if (len < WKB_HEADER_SIZE ||
-        res->reserve(WKB_HEADER_SIZE, 512))
+    if (len < WKB_HEADER_SIZE
+        || (uchar) wkb[0] > wkb_ndr
+        || res->reserve(WKB_HEADER_SIZE, 512))
       return 0;
 
     wkbByteOrder bo= (wkbByteOrder)wkb[0];
