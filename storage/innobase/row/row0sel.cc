@@ -68,6 +68,12 @@ to que_run_threads: this is to allow canceling runaway queries */
 
 #define SEL_COST_LIMIT	100
 
+/** MDEV-32286: consecutive btr_cur_t::try_leaf_hint() misses at which
+Row_sel_get_clust_rec_for_mysql gives up on the hint for the rest of the
+statement. Must be > 1: a well-correlated scan misses once at every
+leaf-page boundary. */
+#define CLUST_LEAF_HINT_MAX_MISSES	2
+
 /* Flags for search shortcut */
 #define SEL_FOUND	0
 #define	SEL_EXHAUSTED	1
@@ -3397,14 +3403,44 @@ Row_sel_get_clust_rec_for_mysql::operator()(
 	clust_index = dict_table_get_first_index(sec_index->table);
 	prebuilt->clust_pcur->btr_cur.page_cur.index = clust_index;
 
-	dberr_t err = btr_pcur_open_with_no_init(prebuilt->clust_ref,
+	/* MDEV-32286: consecutive rows of a non-covering secondary-index
+	scan often share a clustered leaf page, so try the remembered leaf
+	before a full descent; give up once misses show the scan has no
+	correlation to clustered key order. */
+	dberr_t err;
+	const bool attempt_hint
+		= prebuilt->clust_leaf_hint_page_id.page_no() != 0
+		&& prebuilt->clust_leaf_hint_miss_streak
+			< CLUST_LEAF_HINT_MAX_MISSES;
+	if (attempt_hint
+	    && prebuilt->clust_pcur->btr_cur.try_leaf_hint(
+		    prebuilt->clust_ref, prebuilt->clust_leaf_hint_page_id,
+		    mtr)) {
+		err = DB_SUCCESS;
+		/* Mirror what btr_pcur_open_with_no_init() below sets for
+		the same (PAGE_CUR_LE, BTR_SEARCH_LEAF) arguments. */
+		prebuilt->clust_pcur->latch_mode
+			= BTR_LATCH_MODE_WITHOUT_INTENTION(BTR_SEARCH_LEAF);
+		prebuilt->clust_pcur->search_mode = PAGE_CUR_LE;
+		prebuilt->clust_pcur->pos_state = BTR_PCUR_IS_POSITIONED;
+		prebuilt->clust_leaf_hint_miss_streak = 0;
+	} else {
+		if (attempt_hint) {
+			prebuilt->clust_leaf_hint_miss_streak++;
+		}
+		err = btr_pcur_open_with_no_init(prebuilt->clust_ref,
 						 PAGE_CUR_LE, BTR_SEARCH_LEAF,
 						 prebuilt->clust_pcur, mtr);
+	}
 	if (UNIV_UNLIKELY(err != DB_SUCCESS)) {
 		return err;
 	}
 
 	const rec_t* clust_rec = btr_pcur_get_rec(prebuilt->clust_pcur);
+
+	/* Remember the leaf for the next lookup in this statement. */
+	prebuilt->clust_leaf_hint_page_id
+		= prebuilt->clust_pcur->btr_cur.page_cur.block->page.id();
 
 	prebuilt->clust_pcur->trx_if_known = trx;
 
