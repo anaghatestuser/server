@@ -1,0 +1,50 @@
+name: Generate Plugin API Docs
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'bb-*'
+  pull_request:
+    branches:
+      - 'main'
+      - 'bb-*'
+jobs:
+  generate-docs:
+    runs-on: ubuntu-latest
+    container:
+      image: quay.io/mariadb-foundation/bb-ecosystem:mariadb-doc-gen
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory `pwd`
+          git submodule update --init --recursive libmariadb
+          mkdir bld
+          cd bld
+          cmake -DENABLE_GCOV=OFF \
+                -DMYSQL_MAINTAINER_MODE=OFF \
+                -DPLUGIN_ARCHIVE=NO \
+                -DPLUGIN_MROONGA=NO \
+                -DPLUGIN_CONNECT=NO \
+                -DPLUGIN_SPIDER=NO \
+                -DPLUGIN_ROCKSDB=NO \
+                -DPLUGIN_OQGRAPH=NO \
+                -DPLUGIN_TOKUDB=NO \
+                -DWITH_MARIABACKUP=NO \
+                -DWITH_EMBEDDED_SERVER=OFF \
+                -DWITH_UNIT_TESTS=OFF \
+                -DCONC_WITH_UNITTEST=OFF \
+                -DWITH_WSREP=OFF \
+                -DWITHOUT_DYNAMIC_PLUGINS=0 \
+                -DWITH_SSL=system \
+                -DWITH_PCRE=system \
+                -DWITHOUT_SERVER=ON \
+                -DUPDATE_SUBMODULES=OFF \
+                -DWITH_GENERATED_DOCS=YES \
+                ..
+          cmake --build . --target=generated_docs_plugin_api
