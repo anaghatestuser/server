@@ -4808,6 +4808,7 @@ static int dump_all_plugins()
   /* Name, Status, Type, Library, License */
   while ((row= mysql_fetch_row(tableres)))
   {
+    char name_buff[NAME_LEN*2+3];
     if (strcmp("ACTIVE", row[1]) != 0)
       continue;
     /* Should we be skipping builtins? */
@@ -4816,11 +4817,14 @@ static int dump_all_plugins()
     if (opt_replace_into)
     {
       fprintf(md_result_file, "/*M!100401 UNINSTALL PLUGIN IF EXIST %s */;\n",
-              row[0]);
+              quote_name(row[0], name_buff, 0));
     }
-    fprintf(md_result_file,
-       "INSTALL PLUGIN %s %s SONAME '%s';\n", row[0],
-       opt_ignore ? "/*M!100401 IF NOT EXISTS */" : "", row[3]);
+    fprintf(md_result_file, "INSTALL PLUGIN %s %s SONAME ",
+       quote_name(row[0], name_buff, 0),
+       opt_ignore ? "/*M!100401 IF NOT EXISTS */" : "");
+    unescape(md_result_file, row[3], strlen(row[3]));
+    fputs(";\n", md_result_file);
+    check_io(md_result_file);
   }
   mysql_free_result(tableres);
 
@@ -4845,6 +4849,7 @@ static int dump_all_udfs()
   /* Name, ret, dl, type*/
   while ((row= mysql_fetch_row(tableres)))
   {
+    char name_buff[NAME_LEN*2+3];
     retresult= atoi(row[1]);
     if (retresult < 0 || array_elements(udf_types) <= (size_t) retresult)
     {
@@ -4856,13 +4861,17 @@ static int dump_all_udfs()
     if (opt_replace_into)
     {
       fprintf(md_result_file, "/*!50701 DROP FUNCTION IF EXISTS %s */;\n",
-              row[0]);
+              quote_name(row[0], name_buff, 0));
     }
     fprintf(md_result_file,
-            "CREATE %s%sFUNCTION %s%s RETURNS %s SONAME '%s';\n",
+            "CREATE %s%sFUNCTION %s%s RETURNS %s SONAME ",
             opt_replace_into ? "/*M!100103 OR REPLACE */ ": "",
-            (strcmp("AGGREGATE", row[2])==0 ? "AGGREGATE " : ""),
-            opt_ignore ? "IF NOT EXISTS " : "", row[0], udf_types[retresult], row[2]);
+            (strcmp("aggregate", row[3])==0 ? "AGGREGATE " : ""),
+            opt_ignore ? "IF NOT EXISTS " : "",
+            quote_name(row[0], name_buff, 0), udf_types[retresult]);
+    unescape(md_result_file, row[2], strlen(row[2]));
+    fputs(";\n", md_result_file);
+    check_io(md_result_file);
   }
   mysql_free_result(tableres);
 
@@ -4881,28 +4890,35 @@ static int dump_all_servers()
   MYSQL_RES *tableres;
   MYSQL_FIELD *f;
   unsigned int num_fields, i;
-  my_bool comma_prepend= 0;
-  const char *qstring;
+  char name_buff[NAME_LEN*2+3], wrapper_buff[NAME_LEN*2+3];
 
-  if (mysql_query_with_error_report(mysql, &tableres, "SELECT * FROM mysql.servers"))
+  /* alias Db/Username to the Database/User option keywords, emitted as-is below */
+  if (mysql_query_with_error_report(mysql, &tableres,
+        "SELECT Server_name, Host, Db AS `Database`, Username AS `User`, "
+        "Password, Port, Socket, Wrapper, Owner FROM mysql.servers"))
     return 1;
   num_fields= mysql_num_fields(tableres);
   while ((row= mysql_fetch_row(tableres)))
   {
+    my_bool comma_prepend= 0;
     fprintf(md_result_file,"CREATE %sSERVER %s%s FOREIGN DATA WRAPPER %s OPTIONS (",
             opt_replace_into ? "/*M!100103 OR REPLACE */ ": "",
-            opt_ignore ? "/*M!100103 IF NOT EXISTS */ " : "", row[0], row[7]);
+            opt_ignore ? "/*M!100103 IF NOT EXISTS */ " : "",
+            quote_name(row[0], name_buff, 0), quote_name(row[7], wrapper_buff, 0));
     for (i= 1; i < num_fields; i++)
     {
       if (i == 7 || row[i][0] == '\0') /* Wrapper or empty string */
         continue;
       f= &tableres->fields[i];
-      qstring= (f->type == MYSQL_TYPE_STRING || f->type == MYSQL_TYPE_VAR_STRING) ? "'" : "";
-      fprintf(md_result_file, "%s%s %s%s%s",
-              (comma_prepend ? ", " : ""), f->name, qstring, row[i], qstring);
+      fprintf(md_result_file, "%s%s ", (comma_prepend ? ", " : ""), f->name);
+      if (f->type == MYSQL_TYPE_STRING || f->type == MYSQL_TYPE_VAR_STRING)
+        unescape(md_result_file, row[i], strlen(row[i]));
+      else
+        fputs(row[i], md_result_file);
       comma_prepend= 1;
     }
     fputs(");\n", md_result_file);
+    check_io(md_result_file);
   }
   mysql_free_result(tableres);
 
@@ -7170,24 +7186,25 @@ int main(int argc, char **argv)
     }
   }
 
-  if (opt_system & OPT_SYSTEM_PLUGINS)
-    dump_all_plugins();
+  if ((opt_system & OPT_SYSTEM_PLUGINS) && dump_all_plugins() && !first_error)
+    first_error= EX_MYSQLERR;
 
-  if (opt_system & OPT_SYSTEM_USERS)
-    dump_all_users_roles_and_grants();
+  if ((opt_system & OPT_SYSTEM_USERS) &&
+      dump_all_users_roles_and_grants() && !first_error)
+    first_error= EX_MYSQLERR;
 
-  if (opt_system & OPT_SYSTEM_UDFS)
-    dump_all_udfs();
+  if ((opt_system & OPT_SYSTEM_UDFS) && dump_all_udfs() && !first_error)
+    first_error= EX_MYSQLERR;
 
-  if (opt_system & OPT_SYSTEM_SERVERS)
-    dump_all_servers();
+  if ((opt_system & OPT_SYSTEM_SERVERS) && dump_all_servers() && !first_error)
+    first_error= EX_MYSQLERR;
 
   /* These must be last as they explicitly change the current database to mysql */
-  if (opt_system & OPT_SYSTEM_STATS)
-    dump_all_stats();
+  if ((opt_system & OPT_SYSTEM_STATS) && dump_all_stats() && !first_error)
+    first_error= EX_MYSQLERR;
 
-  if (opt_system & OPT_SYSTEM_TIMEZONES)
-    dump_all_timezones();
+  if ((opt_system & OPT_SYSTEM_TIMEZONES) && dump_all_timezones() && !first_error)
+    first_error= EX_MYSQLERR;
 
   if (opt_master_data && master_set_gtid_pos[0])
     do_print_set_gtid_slave_pos(master_set_gtid_pos, TRUE);
