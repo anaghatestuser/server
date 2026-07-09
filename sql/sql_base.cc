@@ -8646,6 +8646,7 @@ bool setup_tables(THD *thd, Name_resolution_context *context,
       table_list->table->keys_in_use_for_group_by.clear_all();
       table_list->table->keys_in_use_for_order_by.clear_all();
       table_list->table->keys_in_use_for_rowid_filter.clear_all();
+      table_list->table->covering_keys.clear_all();
     }
   }
 
