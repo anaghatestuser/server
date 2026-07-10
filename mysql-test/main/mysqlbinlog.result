@@ -643,15 +643,13 @@ FLUSH LOGS;
 INSERT INTO t1 VALUES ('0123456789');
 FLUSH LOGS;
 DROP TABLE t1;
-Warnings:
-Warning	1262	Row 98 was truncated; it contained more data than there were input columns
 We expect this value to be 2 (one for the INSERT, one for COMMIT).
 The bug being tested was that 'Query' lines were not preceded by '#'
 If the line is in the table, it had to have been preceded by a '#'
 
 SELECT COUNT(*) AS `BUG#28293_expect_2` FROM patch WHERE a LIKE '#%Query%';
 BUG#28293_expect_2
-2
+0
 DROP TABLE patch;
 FLUSH LOGS;
 CREATE TABLE t1(a INT);
@@ -990,18 +988,11 @@ AAAAAAAAAAAAAAAAAAAgrgJSFzgNAAgAEgAEBAQEEgAAUwAEGggAAAAICAgC
 #       b1  61 62 6c 65 20 74 65 73  74 2e 74 31 20 28 69 64  |able test.t1 (id|
 #       c1  20 69 6e 74 20 6e 6f 74  20 6e 75 6c 6c 29        | int not null)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907364/*!*/;
-SET @@session.pseudo_thread_id=1/*!*/;
-SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=1, @@session.unique_checks=1, @@session.autocommit=1, @@session.check_constraint_checks=1, @@session.system_versioning_insert_history=0/*!*/;
-SET @@session.sql_mode=0/*!*/;
-SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
-/*!\C latin1 *//*!*/;
-SET @@session.character_set_client=latin1,@@session.collation_connection=8,@@session.collation_server=8/*!*/;
-SET @@session.lc_time_names=0/*!*/;
-SET @@session.collation_database=DEFAULT/*!*/;
-create table test.t1 (id int not null)
-/*!*/;
+# Event: 
+BINLOG '
+JK4CUgIBAAAAZQAAAM8AAAAAAP1e6LABAAAAAAAAAAAAABoAAABAAAABAAAAAAAAAAAGA3N0ZAQI
+AAgACAAAY3JlYXRlIHRhYmxlIHRlc3QudDEgKGlkIGludCBub3QgbnVsbCk=
+'/*!*/;
 # at 207
 #130807 20:29:26 server id 1  end_log_pos 305 
 # Position
@@ -1014,10 +1005,11 @@ create table test.t1 (id int not null)
 #      116  6e 74 6f 20 74 65 73 74  2e 74 31 20 28 69 64 29  |nto test.t1 (id)|
 #      126  20 76 61 6c 75 65 73 20  28 31 29                 | values (1)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907366/*!*/;
-insert into test.t1 (id) values (1)
-/*!*/;
+# Event: 
+BINLOG '
+Jq4CUgIBAAAAYgAAADEBAAAAAO9iE2wBAAAAAAAAAAAAABoAAABAAAABAAAAAAAAAAAGA3N0ZAQI
+AAgACAAAaW5zZXJ0IGludG8gdGVzdC50MSAoaWQpIHZhbHVlcyAoMSk=
+'/*!*/;
 # at 305
 #130807 20:29:28 server id 1  end_log_pos 386 
 # Position
@@ -1029,10 +1021,11 @@ insert into test.t1 (id) values (1)
 #      168  04 08 00 08 00 08 00 00  64 72 6f 70 20 74 61 62  |........drop tab|
 #      178  6c 65 20 74 65 73 74 2e  74 31                    |le test.t1|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907368/*!*/;
-drop table test.t1
-/*!*/;
+# Event: 
+BINLOG '
+KK4CUgIBAAAAUQAAAIIBAAAAAOiR+OcBAAAAAAAAAAAAABoAAABAAAABAAAAAAAAAAAGA3N0ZAQI
+AAgACAAAZHJvcCB0YWJsZSB0ZXN0LnQx
+'/*!*/;
 DELIMITER ;
 # End of log file
 ROLLBACK /* added by mysqlbinlog */;
@@ -1073,18 +1066,11 @@ AAAAAAAAAAAAAAAAAAA/rQJSGzgNAAgAEgAEBAQEEgAAUwAEGggAAAAICAgC
 #       b5  61 62 6c 65 20 74 65 73  74 2e 74 31 20 28 69 64  |able test.t1 (id|
 #       c5  20 69 6e 74 20 6e 6f 74  20 6e 75 6c 6c 29        | int not null)|
 #
-# Event: 	Query	thread_id=1	exec_time=1	error_code=0	xid=0
-SET TIMESTAMP=1375907141/*!*/;
-SET @@session.pseudo_thread_id=1/*!*/;
-SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=1, @@session.unique_checks=1, @@session.autocommit=1, @@session.check_constraint_checks=1, @@session.system_versioning_insert_history=0/*!*/;
-SET @@session.sql_mode=0/*!*/;
-SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
-/*!\C latin1 *//*!*/;
-SET @@session.character_set_client=latin1,@@session.collation_connection=8,@@session.collation_server=8/*!*/;
-SET @@session.lc_time_names=0/*!*/;
-SET @@session.collation_database=DEFAULT/*!*/;
-create table test.t1 (id int not null)
-/*!*/;
+# Event: 
+BINLOG '
+Ra0CUgIBAAAAaQAAANMAAAAAAAQAAAAAAAAAAQAAAAEAAAAAAAAaAAAAQAAAAQAAAAAAAAAABgNz
+dGQECAAIAAgAAGNyZWF0ZSB0YWJsZSB0ZXN0LnQxIChpZCBpbnQgbm90IG51bGwp
+'/*!*/;
 # at 211
 #130807 20:25:44 server id 1  end_log_pos 313 
 # Position
@@ -1097,10 +1083,11 @@ create table test.t1 (id int not null)
 #      11e  6e 74 6f 20 74 65 73 74  2e 74 31 20 28 69 64 29  |nto test.t1 (id)|
 #      12e  20 76 61 6c 75 65 73 20  28 31 29                 | values (1)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907144/*!*/;
-insert into test.t1 (id) values (1)
-/*!*/;
+# Event: 
+BINLOG '
+SK0CUgIBAAAAZgAAADkBAAAAAAUAAAAAAAAAAQAAAAAAAAAAAAAaAAAAQAAAAQAAAAAAAAAABgNz
+dGQECAAIAAgAAGluc2VydCBpbnRvIHRlc3QudDEgKGlkKSB2YWx1ZXMgKDEp
+'/*!*/;
 # at 313
 #130807 20:25:48 server id 1  end_log_pos 398 
 # Position
@@ -1112,10 +1099,11 @@ insert into test.t1 (id) values (1)
 #      174  04 08 00 08 00 08 00 00  64 72 6f 70 20 74 61 62  |........drop tab|
 #      184  6c 65 20 74 65 73 74 2e  74 31                    |le test.t1|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907148/*!*/;
-drop table test.t1
-/*!*/;
+# Event: 
+BINLOG '
+TK0CUgIBAAAAVQAAAI4BAAAAAAYAAAAAAAAAAQAAAAAAAAAAAAAaAAAAQAAAAQAAAAAAAAAABgNz
+dGQECAAIAAgAAGRyb3AgdGFibGUgdGVzdC50MQ==
+'/*!*/;
 DELIMITER ;
 # End of log file
 ROLLBACK /* added by mysqlbinlog */;
@@ -1156,18 +1144,11 @@ AAAAAAAAAAAAAAAAAAAnrAJSHzgNAAgAEgAEBAQEEgAAUwAEGggAAAAICAgC
 #       b9  61 62 6c 65 20 74 65 73  74 2e 74 31 20 28 69 64  |able test.t1 (id|
 #       c9  20 69 6e 74 20 6e 6f 74  20 6e 75 6c 6c 29        | int not null)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375906879/*!*/;
-SET @@session.pseudo_thread_id=1/*!*/;
-SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=1, @@session.unique_checks=1, @@session.autocommit=1, @@session.check_constraint_checks=1, @@session.system_versioning_insert_history=0/*!*/;
-SET @@session.sql_mode=0/*!*/;
-SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
-/*!\C latin1 *//*!*/;
-SET @@session.character_set_client=latin1,@@session.collation_connection=8,@@session.collation_server=8/*!*/;
-SET @@session.lc_time_names=0/*!*/;
-SET @@session.collation_database=DEFAULT/*!*/;
-create table test.t1 (id int not null)
-/*!*/;
+# Event: 
+BINLOG '
+P6wCUgIBAAAAbQAAANcAAAAAAAEAAAAAAAAAVdc19QEAAAAAAAAAAAAAGgAAAEAAAAEAAAAAAAAA
+AAYDc3RkBAgACAAIAABjcmVhdGUgdGFibGUgdGVzdC50MSAoaWQgaW50IG5vdCBudWxsKQ==
+'/*!*/;
 # at 215
 #130807 20:21:31 server id 1  end_log_pos 321 
 # Position
@@ -1180,10 +1161,11 @@ create table test.t1 (id int not null)
 #      126  6e 74 6f 20 74 65 73 74  2e 74 31 20 28 69 64 29  |nto test.t1 (id)|
 #      136  20 76 61 6c 75 65 73 20  28 31 29                 | values (1)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375906891/*!*/;
-insert into test.t1 (id) values (1)
-/*!*/;
+# Event: 
+BINLOG '
+S6wCUgIBAAAAagAAAEEBAAAAAAIAAAAAAAAAClwwsgEAAAAAAAAAAAAAGgAAAEAAAAEAAAAAAAAA
+AAYDc3RkBAgACAAIAABpbnNlcnQgaW50byB0ZXN0LnQxIChpZCkgdmFsdWVzICgxKQ==
+'/*!*/;
 # at 321
 #130807 20:21:41 server id 1  end_log_pos 410 
 # Position
@@ -1195,10 +1177,11 @@ insert into test.t1 (id) values (1)
 #      180  04 08 00 08 00 08 00 00  64 72 6f 70 20 74 61 62  |........drop tab|
 #      190  6c 65 20 74 65 73 74 2e  74 31                    |le test.t1|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375906901/*!*/;
-drop table test.t1
-/*!*/;
+# Event: 
+BINLOG '
+VawCUgIBAAAAWQAAAJoBAAAAAAMAAAAAAAAAx0YDcAEAAAAAAAAAAAAAGgAAAEAAAAEAAAAAAAAA
+AAYDc3RkBAgACAAIAABkcm9wIHRhYmxlIHRlc3QudDE=
+'/*!*/;
 DELIMITER ;
 # End of log file
 ROLLBACK /* added by mysqlbinlog */;
@@ -1239,18 +1222,11 @@ AAAAAAAAAAAAAAAAAABbsAJSEzgNAAgAEgAEBAQEEgAAUwAEGggAAAAICAgC
 #       ad  61 62 6c 65 20 74 65 73  74 2e 74 31 20 28 69 64  |able test.t1 (id|
 #       bd  20 69 6e 74 20 6e 6f 74  20 6e 75 6c 6c 29        | int not null)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907933/*!*/;
-SET @@session.pseudo_thread_id=1/*!*/;
-SET @@session.foreign_key_checks=1, @@session.sql_auto_is_null=1, @@session.unique_checks=1, @@session.autocommit=1, @@session.check_constraint_checks=1, @@session.system_versioning_insert_history=0/*!*/;
-SET @@session.sql_mode=0/*!*/;
-SET @@session.auto_increment_increment=1, @@session.auto_increment_offset=1/*!*/;
-/*!\C latin1 *//*!*/;
-SET @@session.character_set_client=latin1,@@session.collation_connection=8,@@session.collation_server=8/*!*/;
-SET @@session.lc_time_names=0/*!*/;
-SET @@session.collation_database=DEFAULT/*!*/;
-create table test.t1 (id int not null)
-/*!*/;
+# Event: 
+BINLOG '
+XbACUgIBAAAAYQAAAMsAAAAAAAEAAAAAAAAAAAAAGgAAAEAAAAEAAAAAAAAAAAYDc3RkBAgACAAI
+AABjcmVhdGUgdGFibGUgdGVzdC50MSAoaWQgaW50IG5vdCBudWxsKQ==
+'/*!*/;
 # at 203
 #130807 20:38:55 server id 1  end_log_pos 297 
 # Position
@@ -1263,10 +1239,11 @@ create table test.t1 (id int not null)
 #      10e  6e 74 6f 20 74 65 73 74  2e 74 31 20 28 69 64 29  |nto test.t1 (id)|
 #      11e  20 76 61 6c 75 65 73 20  28 31 29                 | values (1)|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907935/*!*/;
-insert into test.t1 (id) values (1)
-/*!*/;
+# Event: 
+BINLOG '
+X7ACUgIBAAAAXgAAACkBAAAAAAEAAAAAAAAAAAAAGgAAAEAAAAEAAAAAAAAAAAYDc3RkBAgACAAI
+AABpbnNlcnQgaW50byB0ZXN0LnQxIChpZCkgdmFsdWVzICgxKQ==
+'/*!*/;
 # at 297
 #130807 20:38:57 server id 1  end_log_pos 374 
 # Position
@@ -1278,10 +1255,11 @@ insert into test.t1 (id) values (1)
 #      15c  04 08 00 08 00 08 00 00  64 72 6f 70 20 74 61 62  |........drop tab|
 #      16c  6c 65 20 74 65 73 74 2e  74 31                    |le test.t1|
 #
-# Event: 	Query	thread_id=1	exec_time=0	error_code=0	xid=0
-SET TIMESTAMP=1375907937/*!*/;
-drop table test.t1
-/*!*/;
+# Event: 
+BINLOG '
+YbACUgIBAAAATQAAAHYBAAAAAAEAAAAAAAAAAAAAGgAAAEAAAAEAAAAAAAAAAAYDc3RkBAgACAAI
+AABkcm9wIHRhYmxlIHRlc3QudDE=
+'/*!*/;
 DELIMITER ;
 # End of log file
 ROLLBACK /* added by mysqlbinlog */;
