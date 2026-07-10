@@ -2,6 +2,30 @@
 #
 # Test 1: Simple SELECT - should use fast path
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA,TABLE_NAME",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` = 'user'",
+          "skip_open_table": true,
+          "scanned_databases": 0,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
 TABLE_NAME
@@ -9,6 +33,30 @@ user
 #
 # Test 2: WHERE filter
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME, TABLE_SCHEMA FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'information_schema' AND TABLE_NAME = 'TABLES';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA,TABLE_NAME",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'information_schema' and information_schema.`TABLES`.`TABLE_NAME` = 'TABLES'",
+          "skip_open_table": true,
+          "scanned_databases": 0,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME, TABLE_SCHEMA FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'information_schema' AND TABLE_NAME = 'TABLES';
 TABLE_NAME	TABLE_SCHEMA
@@ -16,6 +64,42 @@ TABLES	information_schema
 #
 # Test 3: Scalar subquery - should trigger single row early exit
 #
+EXPLAIN FORMAT=JSON SELECT (
+SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user'
+) AS result;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "table": {
+      "message": "No tables used"
+    },
+    "subqueries": [
+      {
+        "query_block": {
+          "select_id": 2,
+          "cost": 0.01423506,
+          "nested_loop": [
+            {
+              "table": {
+                "table_name": "TABLES",
+                "access_type": "ALL",
+                "key": "TABLE_SCHEMA,TABLE_NAME",
+                "loops": 1,
+                "cost": 0.01423506,
+                "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` = 'user'",
+                "skip_open_table": true,
+                "scanned_databases": 0
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
 SELECT (
 SELECT TABLE_NAME
 FROM INFORMATION_SCHEMA.TABLES
@@ -26,6 +110,51 @@ user
 #
 # Test 4: LIMIT 1 - should trigger early exit
 #
+EXPLAIN FORMAT=JSON SELECT COUNT(*) > 0 FROM (
+SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql'
+  LIMIT 1
+) t;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.010089369,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "<derived2>",
+          "access_type": "ALL",
+          "loops": 1,
+          "rows": 2,
+          "cost": 0.010089369,
+          "filtered": 100,
+          "materialized": {
+            "query_block": {
+              "select_id": 2,
+              "cost": 0.01423506,
+              "nested_loop": [
+                {
+                  "table": {
+                    "table_name": "TABLES",
+                    "access_type": "ALL",
+                    "key": "TABLE_SCHEMA",
+                    "loops": 1,
+                    "cost": 0.01423506,
+                    "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+                    "skip_open_table": true,
+                    "scanned_databases": 1,
+                    "is_fast_path": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}
 SELECT COUNT(*) > 0 FROM (
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql'
@@ -36,6 +165,36 @@ COUNT(*) > 0
 #
 # Test 5: Fallback path - ORDER BY should still work correctly
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql'
+ORDER BY TABLE_NAME
+LIMIT 3;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "filesort": {
+            "sort_key": "information_schema.`TABLES`.`TABLE_NAME`",
+            "table": {
+              "table_name": "TABLES",
+              "access_type": "ALL",
+              "key": "TABLE_SCHEMA",
+              "loops": 1,
+              "cost": 0.01423506,
+              "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+              "skip_open_table": true,
+              "scanned_databases": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql'
 ORDER BY TABLE_NAME
@@ -47,6 +206,30 @@ db
 #
 # Test 6: Fallback path - GROUP BY should still work
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_SCHEMA, COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql'
+GROUP BY TABLE_SCHEMA;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_SCHEMA, COUNT(*) FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql'
 GROUP BY TABLE_SCHEMA;
@@ -55,6 +238,29 @@ mysql	31
 #
 # Test 7: Fallback path - DISTINCT should still work
 #
+EXPLAIN FORMAT=JSON SELECT DISTINCT TABLE_SCHEMA FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
+        }
+      }
+    ]
+  }
+}
 SELECT DISTINCT TABLE_SCHEMA FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql';
 TABLE_SCHEMA
@@ -62,6 +268,31 @@ mysql
 #
 # Test 8: HAVING clause - should use fallback path
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql'
+HAVING TABLE_NAME = 'user';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "having_condition": "information_schema.`TABLES`.`TABLE_NAME` = 'user'",
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_SCHEMA, TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql'
 HAVING TABLE_NAME = 'user';
@@ -70,24 +301,231 @@ mysql	user
 #
 # Test 9: WHERE TABLE_SCHEMA and TABLE_CATALOG mismatch - no rows
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_CATALOG = 'nope';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.TABLE_CATALOG = 'nope'",
+          "skip_open_table": true,
+          "scanned_databases": 1,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql' AND TABLE_CATALOG = 'nope';
 TABLE_NAME
 #
+# Test 10: LIMIT n > 1 without ORDER BY - not the single-row early-exit
+# case, so is_simple_is_query() rejects it -> fallback path
+#
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 3;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
+        }
+      }
+    ]
+  }
+}
+SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 3;
+TABLE_NAME
+user
+transaction_registry
+time_zone_transition_type
+#
+# Test 11: LIMIT 1 OFFSET 1 - offset_limit set -> fallback path
+# (regression coverage: fast path must not skip the offset row)
+#
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1 OFFSET 1;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
+        }
+      }
+    ]
+  }
+}
+SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1 OFFSET 1;
+TABLE_NAME
+transaction_registry
+#
+# Test 12: SQL_CALC_FOUND_ROWS - OPTION_FOUND_ROWS set -> fallback path
+# (regression coverage: fast path must not short-circuit the full scan
+# needed for an accurate FOUND_ROWS() count)
+#
+EXPLAIN FORMAT=JSON SELECT SQL_CALC_FOUND_ROWS TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
+        }
+      }
+    ]
+  }
+}
+SELECT SQL_CALC_FOUND_ROWS TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1;
+TABLE_NAME
+user
+SELECT FOUND_ROWS();
+FOUND_ROWS()
+31
+#
+# Test 13: SELECT * - non-field item shape rejected -> fallback path
+#
+EXPLAIN FORMAT=JSON SELECT * FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA,TABLE_NAME",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` = 'user'",
+          "open_full_table": true,
+          "scanned_databases": 0
+        }
+      }
+    ]
+  }
+}
+SELECT * FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
+TABLE_CATALOG	TABLE_SCHEMA	TABLE_NAME	TABLE_TYPE	ENGINE	VERSION	ROW_FORMAT	TABLE_ROWS	AVG_ROW_LENGTH	DATA_LENGTH	MAX_DATA_LENGTH	INDEX_LENGTH	DATA_FREE	AUTO_INCREMENT	CREATE_TIME	UPDATE_TIME	CHECK_TIME	TABLE_COLLATION	CHECKSUM	CREATE_OPTIONS	TABLE_COMMENT	MAX_INDEX_LENGTH	TEMPORARY
+def	mysql	user	VIEW	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	VIEW	NULL	NULL
+#
 # Verify: simple query temp table behavior
 #
 FLUSH STATUS;
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA,TABLE_NAME",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` = 'user'",
+          "skip_open_table": true,
+          "scanned_databases": 0,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
 TABLE_NAME
 user
 SHOW SESSION STATUS LIKE 'Created_tmp_tables';
 Variable_name	Value
-Created_tmp_tables	1
+Created_tmp_tables	2
 #
 # Verify: ORDER BY uses fallback
 #
 FLUSH STATUS;
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql'
+ORDER BY TABLE_NAME LIMIT 3;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "filesort": {
+            "sort_key": "information_schema.`TABLES`.`TABLE_NAME`",
+            "table": {
+              "table_name": "TABLES",
+              "access_type": "ALL",
+              "key": "TABLE_SCHEMA",
+              "loops": 1,
+              "cost": 0.01423506,
+              "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+              "skip_open_table": true,
+              "scanned_databases": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql'
 ORDER BY TABLE_NAME LIMIT 3;
@@ -97,7 +535,7 @@ column_stats
 db
 SHOW SESSION STATUS LIKE 'Created_tmp_tables';
 Variable_name	Value
-Created_tmp_tables	1
+Created_tmp_tables	2
 #
 # EXPLAIN shows no filesort for fast-path query
 #
@@ -118,7 +556,8 @@ EXPLAIN
           "cost": 0.01423506,
           "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
           "skip_open_table": true,
-          "scanned_databases": 1
+          "scanned_databases": 1,
+          "is_fast_path": true
         }
       }
     ]
@@ -200,6 +639,29 @@ DROP PROCEDURE test_is_proc;
 CREATE VIEW test_is_view AS
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql';
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM test_is_view WHERE TABLE_NAME = 'user';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA,TABLE_NAME",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.`TABLE_NAME` = 'user' and information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 0,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM test_is_view WHERE TABLE_NAME = 'user';
 TABLE_NAME
 user
@@ -207,6 +669,31 @@ DROP VIEW test_is_view;
 #
 # Test: WHERE with multiple conditions
 #
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME LIKE 'user%'
+LIMIT 1;
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` like 'user%'",
+          "skip_open_table": true,
+          "scanned_databases": 1,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME LIKE 'user%'
 LIMIT 1;
@@ -233,6 +720,30 @@ DROP TABLE test_mdev31342;
 # Test: Query cache - ensure results are not served from cache
 #
 SET SESSION query_cache_type = 0;
+EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
+EXPLAIN
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01423506,
+    "nested_loop": [
+      {
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA,TABLE_NAME",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` = 'user'",
+          "skip_open_table": true,
+          "scanned_databases": 0,
+          "is_fast_path": true
+        }
+      }
+    ]
+  }
+}
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_SCHEMA = 'mysql' AND TABLE_NAME = 'user';
 TABLE_NAME
@@ -277,7 +788,8 @@ EXPLAIN
           "cost": 0.01423506,
           "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql' and information_schema.`TABLES`.`TABLE_NAME` = 'user'",
           "skip_open_table": true,
-          "scanned_databases": 0
+          "scanned_databases": 0,
+          "is_fast_path": true
         }
       }
     ]
