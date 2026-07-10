@@ -20,7 +20,10 @@
 #include "filesort.h"
 
 class Item_window_func;
-
+class Item_sum;
+class Group_bound_tracker;
+class Frame_cursor;
+class Cursor_manager;
 /*
   Window functions module. 
   
@@ -181,6 +184,10 @@ int setup_windows(THD *thd, Ref_ptr_array ref_pointer_array, TABLE_LIST *tables,
 	          List<Item> &fields, List<Item> &all_fields, 
                   List<Window_spec> &win_specs, List<Item_window_func> &win_funcs);
 
+bool have_streaming_window_funcs(THD *thd, List<Item_window_func> &win_funcs,
+                                 ORDER *&longest_wf_order,
+                                 ORDER *main_query_order,
+                                 bool &streaming_wf_order_is_longer);
 
 //////////////////////////////////////////////////////////////////////////////
 // Classes that make window functions computation a part of SELECT's query plan
@@ -256,5 +263,24 @@ public:
   void cleanup();
 };
 
+class Window_funcs_sort_streaming : public Sql_alloc
+{
+public:
+  Window_funcs_sort_streaming(THD *thd) : thd(thd) {}
+  bool setup(List<Item_window_func> &win_funcs);
+  bool process_row(); // this object is attached to the JOIN_TAB, and
+                      // process_row() is called for a method attached on
+                      // takes the window funcs and the current row by
+                      // end_compute_win_funcs() and calls the appropriate
+                      // cursors to update the aggregate functions
+  void cleanup();
+
+private:
+  int rownum= 0; // internal state for process row
+  THD *thd= NULL;
+  List<Item_window_func> win_funcs;
+  List<Cursor_manager> cursor_managers;
+  List<Group_bound_tracker> partition_trackers;
+};
 
 #endif /* SQL_WINDOW_INCLUDED */
