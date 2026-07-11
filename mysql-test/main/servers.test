@@ -191,4 +191,11 @@ create server s1 foreign data wrapper 'my''sql' options (`ho``st` 'va''lue');
 show create server s1;
 drop server s1;
 
+--echo #
+--echo # MDEV-40311 mariadb-dump doesn't always quote identifiers
+--echo #
+create server `s``1` foreign data wrapper mysql options (host 'value');
+--exec $MYSQL_DUMP --compact --system=servers
+drop server `s``1`;
+
 --echo # End of 11.8 tests

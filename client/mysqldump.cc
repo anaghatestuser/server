@@ -5252,7 +5252,7 @@ static int dump_all_servers()
   {
     /* row[0] is the server name */
     char buff[20+FN_REFLEN];
-    my_snprintf(buff, sizeof(buff), "show create server %s", row[0]);
+    my_snprintf(buff, sizeof(buff), "show create server %sQ", row[0]);
     if (mysql_query_with_error_report(mysql, &serverres, buff))
     {
       mysql_free_result(tableres);

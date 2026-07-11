@@ -179,4 +179,11 @@ show create server s1;
 Server	Create Server
 s1	CREATE SERVER `s1` FOREIGN DATA WRAPPER 'my''sql' OPTIONS (`ho``st` 'va''lue');
 drop server s1;
+#
+# MDEV-40311 mariadb-dump doesn't always quote identifiers
+#
+create server `s``1` foreign data wrapper mysql options (host 'value');
+/*M!999999\- enable the sandbox mode */ 
+CREATE SERVER `s``1` FOREIGN DATA WRAPPER 'mysql' OPTIONS (`host` 'value');
+drop server `s``1`;
 # End of 11.8 tests
