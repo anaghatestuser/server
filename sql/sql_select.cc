@@ -1926,7 +1926,7 @@ bool JOIN::prepare_stage2()
     goto err;
   }
 #endif
-  if (select_lex->olap == ROLLUP_TYPE && rollup_init())
+  if (select_lex->olap == ROLLUP_TYPE && (rollup_init() || rollup_setup_grouping_funcs()))
     goto err;
   if (alloc_func_list() ||
       make_sum_func_list(all_fields, fields_list, false))
@@ -30822,6 +30822,31 @@ bool JOIN::rollup_make_fields(List<Item> &fields_arg, List<Item> &sel_fields,
   return 0;
 }
 
+
+bool JOIN::rollup_setup_grouping_funcs()
+{
+  List_iterator<Item_func_grouping> it(select_lex->grouping_func_list);
+  Item_func_grouping *item;
+  while ((item= it++))
+  {
+    if (item->resolve_args(thd, group_list))
+      return true;
+  }
+  return false;
+}
+
+
+void JOIN::rollup_set_level(uint level)
+{
+  List_iterator<Item_func_grouping> it(select_lex->grouping_func_list);
+  Item_func_grouping *grouping;
+  while ((grouping= it++))
+  {
+    grouping->set_current_rollup_level(level);
+  }
+}
+
+
 /**
   Send all rollup levels higher than the current one to the client.
 
@@ -30846,6 +30871,7 @@ int JOIN::rollup_send_data(uint idx)
   uint i;
   for (i= send_group_parts ; i-- > idx ; )
   {
+    rollup_set_level(i);
     int res= 0;
     /* Get reference pointers to sum functions in place */
     copy_ref_ptr_array(ref_ptrs, rollup.ref_pointer_arrays[i]);
@@ -30859,6 +30885,7 @@ int JOIN::rollup_send_data(uint idx)
         send_records++;
     }
   }
+  rollup_set_level(send_group_parts);
   /* Restore ref_pointer_array */
   set_items_ref_array(current_ref_ptrs);
   return 0;
@@ -30890,6 +30917,7 @@ int JOIN::rollup_write_data(uint idx, TMP_TABLE_PARAM *tmp_table_param_arg,
   uint i;
   for (i= send_group_parts ; i-- > idx ; )
   {
+    rollup_set_level(i);
     /* Get reference pointers to sum functions in place */
     copy_ref_ptr_array(ref_ptrs, rollup.ref_pointer_arrays[i]);
     if ((!having || having->val_bool()))
@@ -30914,6 +30942,7 @@ int JOIN::rollup_write_data(uint idx, TMP_TABLE_PARAM *tmp_table_param_arg,
       }
     }
   }
+  rollup_set_level(send_group_parts);
   /* Restore ref_pointer_array */
   set_items_ref_array(current_ref_ptrs);
   return 0;
