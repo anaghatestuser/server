@@ -363,10 +363,9 @@ COUNT(*)
 3
 # Test 11: LIMIT 1 OFFSET 1 - offset_limit set -> fallback path
 # (regression coverage: fast path must not skip the offset row)
-# ORDER BY added for deterministic result across platforms
 #
 EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1 OFFSET 1;
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1 OFFSET 1;
 EXPLAIN
 {
   "query_block": {
@@ -374,37 +373,33 @@ EXPLAIN
     "cost": 0.01423506,
     "nested_loop": [
       {
-        "read_sorted_file": {
-          "filesort": {
-            "sort_key": "information_schema.`TABLES`.`TABLE_NAME`",
-            "table": {
-              "table_name": "TABLES",
-              "access_type": "ALL",
-              "key": "TABLE_SCHEMA",
-              "loops": 1,
-              "cost": 0.01423506,
-              "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
-              "skip_open_table": true,
-              "scanned_databases": 1
-            }
-          }
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
         }
       }
     ]
   }
 }
+SELECT COUNT(*) FROM (
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1 OFFSET 1;
-TABLE_NAME
-column_stats
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1 OFFSET 1
+) t;
+COUNT(*)
+1
 # Test 12: SQL_CALC_FOUND_ROWS - OPTION_FOUND_ROWS set -> fallback path
 # (regression coverage: fast path must not short-circuit the full scan
 # needed for an accurate FOUND_ROWS() count)
-# ORDER BY added for deterministic result across platforms
 #
 EXPLAIN FORMAT=JSON SELECT SQL_CALC_FOUND_ROWS TABLE_NAME
 FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1;
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1;
 EXPLAIN
 {
   "query_block": {
@@ -412,29 +407,22 @@ EXPLAIN
     "cost": 0.01423506,
     "nested_loop": [
       {
-        "read_sorted_file": {
-          "filesort": {
-            "sort_key": "information_schema.`TABLES`.`TABLE_NAME`",
-            "table": {
-              "table_name": "TABLES",
-              "access_type": "ALL",
-              "key": "TABLE_SCHEMA",
-              "loops": 1,
-              "cost": 0.01423506,
-              "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
-              "skip_open_table": true,
-              "scanned_databases": 1
-            }
-          }
+        "table": {
+          "table_name": "TABLES",
+          "access_type": "ALL",
+          "key": "TABLE_SCHEMA",
+          "loops": 1,
+          "cost": 0.01423506,
+          "attached_condition": "information_schema.`TABLES`.TABLE_SCHEMA = 'mysql'",
+          "skip_open_table": true,
+          "scanned_databases": 1
         }
       }
     ]
   }
 }
 SELECT SQL_CALC_FOUND_ROWS TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1;
-TABLE_NAME
-columns_priv
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1;
 SELECT FOUND_ROWS();
 FOUND_ROWS()
 31

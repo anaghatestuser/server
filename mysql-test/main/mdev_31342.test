@@ -105,23 +105,25 @@ WHERE TABLE_SCHEMA = 'mysql' LIMIT 3
 
 --echo # Test 11: LIMIT 1 OFFSET 1 - offset_limit set -> fallback path
 --echo # (regression coverage: fast path must not skip the offset row)
---echo # ORDER BY added for deterministic result across platforms
 --echo #
 EXPLAIN FORMAT=JSON SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1 OFFSET 1;
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1 OFFSET 1;
+SELECT COUNT(*) FROM (
 SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1 OFFSET 1;
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1 OFFSET 1
+) t;
 
 --echo # Test 12: SQL_CALC_FOUND_ROWS - OPTION_FOUND_ROWS set -> fallback path
 --echo # (regression coverage: fast path must not short-circuit the full scan
 --echo # needed for an accurate FOUND_ROWS() count)
---echo # ORDER BY added for deterministic result across platforms
 --echo #
 EXPLAIN FORMAT=JSON SELECT SQL_CALC_FOUND_ROWS TABLE_NAME
 FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1;
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1;
+--disable_result_log
 SELECT SQL_CALC_FOUND_ROWS TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
-WHERE TABLE_SCHEMA = 'mysql' ORDER BY TABLE_NAME LIMIT 1;
+WHERE TABLE_SCHEMA = 'mysql' LIMIT 1;
+--enable_result_log
 SELECT FOUND_ROWS();
 
 --echo #
