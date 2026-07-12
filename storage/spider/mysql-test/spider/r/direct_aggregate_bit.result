@@ -1,0 +1,133 @@
+for master_1
+for child2
+child2_1
+child2_2
+child2_3
+for child3
+child3_1
+child3_2
+child3_3
+#
+# MDEV-10526: Spider pushdown for binary bitwise aggregate functions
+#
+
+drop and create databases
+connection master_1;
+DROP DATABASE IF EXISTS auto_test_local;
+CREATE DATABASE auto_test_local;
+USE auto_test_local;
+connection child2_1;
+DROP DATABASE IF EXISTS auto_test_remote;
+CREATE DATABASE auto_test_remote;
+USE auto_test_remote;
+connection child2_2;
+DROP DATABASE IF EXISTS auto_test_remote2;
+CREATE DATABASE auto_test_remote2;
+USE auto_test_remote2;
+
+create child tables
+
+create spider table on master
+connection master_1;
+CREATE TABLE ta_l2 (
+id INT,
+val_int BIGINT UNSIGNED,
+val_bin VARBINARY(4),
+PRIMARY KEY(id)
+) MASTER_1_ENGINE MASTER_1_COMMENT2_P_2_1
+Warnings:
+Warning	138	Spider table params in COMMENT or CONNECTION strings have been deprecated and will be removed in a future release. Please use table options instead.
+Warning	138	Spider table params in COMMENT or CONNECTION strings have been deprecated and will be removed in a future release. Please use table options instead.
+Warning	138	Spider table params in COMMENT or CONNECTION strings have been deprecated and will be removed in a future release. Please use table options instead.
+Warning	138	Spider table params in COMMENT or CONNECTION strings have been deprecated and will be removed in a future release. Please use table options instead.
+set @old_spider_direct_aggregate=@@session.spider_direct_aggregate;
+set spider_direct_aggregate=1;
+
+Direct aggregate execution verification
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+Variable_name	Value
+Spider_direct_aggregate	0
+SELECT HEX(BIT_OR(val_bin)), HEX(BIT_AND(val_bin)), HEX(BIT_XOR(val_bin)) FROM ta_l2;
+HEX(BIT_OR(val_bin))	HEX(BIT_AND(val_bin))	HEX(BIT_XOR(val_bin))
+FFFFFFFF	00000000	FFF0F0F0
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+Variable_name	Value
+Spider_direct_aggregate	6
+SELECT BIT_OR(val_int), BIT_AND(val_int), BIT_XOR(val_int) FROM ta_l2;
+BIT_OR(val_int)	BIT_AND(val_int)	BIT_XOR(val_int)
+18446744069414584575	0	18446744069414584575
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+Variable_name	Value
+Spider_direct_aggregate	12
+
+Disable direct aggregate and verify correctness
+SET spider_direct_aggregate=0;
+SELECT HEX(BIT_OR(val_bin)), HEX(BIT_AND(val_bin)), HEX(BIT_XOR(val_bin)) FROM ta_l2;
+HEX(BIT_OR(val_bin))	HEX(BIT_AND(val_bin))	HEX(BIT_XOR(val_bin))
+FFFFFFFF	00000000	FFF0F0F0
+SELECT BIT_OR(val_int), BIT_AND(val_int), BIT_XOR(val_int) FROM ta_l2;
+BIT_OR(val_int)	BIT_AND(val_int)	BIT_XOR(val_int)
+18446744069414584575	0	18446744069414584575
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+Variable_name	Value
+Spider_direct_aggregate	12
+set spider_direct_aggregate=@old_spider_direct_aggregate;
+
+Verify pushed-down aggregate SQL sent to remote child nodes
+connection child2_2;
+SELECT argument FROM mysql.general_log
+WHERE command_type != 'Execute'
+    AND (argument LIKE '%bit_or%' OR argument LIKE '%bit_and%' OR argument LIKE '%bit_xor%')
+ORDER BY event_time;
+argument
+select bit_xor(`val_bin`),bit_and(`val_bin`),bit_or(`val_bin`),min(`val_bin`) from `auto_test_remote2`.`ta_r3`
+select bit_or(`val_int`),bit_and(`val_int`),bit_xor(`val_int`),min(`val_int`) from `auto_test_remote2`.`ta_r3`
+SELECT argument FROM mysql.general_log
+WHERE command_type != 'Execute'
+    AND (argument LIKE '%bit_or%' OR argument LIKE '%bit_and%' OR argument LIKE '%bit_xor%')
+ORDER BY event_time
+SELECT id, val_int, HEX(val_bin) FROM ta_r3 ORDER BY id;
+id	val_int	HEX(val_bin)
+4	280375465082880	0000FF00
+5	1095216660735	000000FF
+connection child2_1;
+SELECT argument FROM mysql.general_log
+WHERE command_type != 'Execute'
+    AND (argument LIKE '%bit_or%' OR argument LIKE '%bit_and%' OR argument LIKE '%bit_xor%')
+ORDER BY event_time;
+argument
+select bit_xor(`val_bin`),bit_and(`val_bin`),bit_or(`val_bin`),min(`val_bin`) from `auto_test_remote`.`ta_r2`
+select bit_or(`val_int`),bit_and(`val_int`),bit_xor(`val_int`),min(`val_int`) from `auto_test_remote`.`ta_r2`
+SELECT argument FROM mysql.general_log
+WHERE command_type != 'Execute'
+    AND (argument LIKE '%bit_or%' OR argument LIKE '%bit_and%' OR argument LIKE '%bit_xor%')
+ORDER BY event_time
+SELECT id, val_int, HEX(val_bin) FROM ta_r2 ORDER BY id;
+id	val_int	HEX(val_bin)
+1	17293822569102704640	F0000000
+2	1080863910568919040	0F0F0F0F
+3	71776119061217280	00FF0000
+
+deinit
+connection master_1;
+DROP DATABASE IF EXISTS auto_test_local;
+connection child2_1;
+SET @@global.general_log = @general_log_backup;
+SET GLOBAL log_output = @old_log_output;
+DROP DATABASE IF EXISTS auto_test_remote;
+connection child2_2;
+SET @@global.general_log = @general_log_backup;
+SET GLOBAL log_output = @old_log_output;
+DROP DATABASE IF EXISTS auto_test_remote2;
+for master_1
+for child2
+child2_1
+child2_2
+child2_3
+for child3
+child3_1
+child3_2
+child3_3
+
+end of test
+# End of 13.1 tests

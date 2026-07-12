@@ -1,0 +1,154 @@
+--disable_warnings
+--disable_query_log
+--disable_result_log
+--source test_init.inc
+--enable_result_log
+--enable_query_log
+
+--echo #
+--echo # MDEV-10526: Spider pushdown for binary bitwise aggregate functions
+--echo #
+
+--echo
+--echo drop and create databases
+--connection master_1
+DROP DATABASE IF EXISTS auto_test_local;
+CREATE DATABASE auto_test_local;
+USE auto_test_local;
+  --connection child2_1
+  DROP DATABASE IF EXISTS auto_test_remote;
+  CREATE DATABASE auto_test_remote;
+  USE auto_test_remote;
+  --connection child2_2
+  DROP DATABASE IF EXISTS auto_test_remote2;
+  CREATE DATABASE auto_test_remote2;
+  USE auto_test_remote2;
+--enable_warnings
+
+--echo
+--echo create child tables
+    --disable_query_log
+    --disable_result_log
+  --connection child2_2
+  --disable_warnings
+  DROP TABLE IF EXISTS ta_r3;
+  --enable_warnings
+  CREATE TABLE ta_r3 (
+    id INT,
+    val_int BIGINT UNSIGNED,
+    val_bin VARBINARY(4),
+    PRIMARY KEY(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+  SET @old_log_output = @@global.log_output;
+  SET GLOBAL log_output = 'TABLE,FILE';
+  SET @general_log_backup = @@global.general_log;
+  SET @@global.general_log = 1;
+  TRUNCATE TABLE mysql.general_log;
+
+  --connection child2_1
+  --disable_warnings
+  DROP TABLE IF EXISTS ta_r2;
+  --enable_warnings
+  CREATE TABLE ta_r2 (
+    id INT,
+    val_int BIGINT UNSIGNED,
+    val_bin VARBINARY(4),
+    PRIMARY KEY(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+  SET @old_log_output = @@global.log_output;
+  SET GLOBAL log_output = 'TABLE,FILE';
+  SET @general_log_backup = @@global.general_log;
+  SET @@global.general_log = 1;
+  TRUNCATE TABLE mysql.general_log;
+  --enable_query_log
+  --enable_result_log
+
+--echo
+--echo create spider table on master
+  --connection master_1
+  --disable_query_log
+  echo CREATE TABLE ta_l2 (
+    id INT,
+    val_int BIGINT UNSIGNED,
+    val_bin VARBINARY(4),
+    PRIMARY KEY(id)
+  ) MASTER_1_ENGINE MASTER_1_COMMENT2_P_2_1;
+  CREATE TABLE ta_l2 (
+    id INT,
+    val_int BIGINT UNSIGNED,
+    val_bin VARBINARY(4),
+    PRIMARY KEY(id)
+  ) ENGINE=Spider COMMENT='table "ta_r3"'
+  PARTITION BY RANGE(id) (
+    PARTITION pt1 VALUES LESS THAN (4) COMMENT='srv "s_2_1", table "ta_r2", priority "1000"',
+    PARTITION pt2 VALUES LESS THAN MAXVALUE COMMENT='srv "s_2_2", priority "1000001"'
+  );
+  --disable_ps_protocol
+  INSERT INTO ta_l2 (id, val_int, val_bin) VALUES
+    (1, 0xF000000000000000, x'F0000000'),
+    (2, 0x0F00000000000000, x'0F0F0F0F'),
+    (3, 0x00FF000000000000, x'00FF0000'),
+    (4, 0x0000FF0000000000, x'0000FF00'),
+    (5, 0x000000FF000000FF, x'000000FF');
+  --enable_ps_protocol
+  --enable_query_log
+
+  --disable_ps2_protocol
+  set @old_spider_direct_aggregate=@@session.spider_direct_aggregate;
+  set spider_direct_aggregate=1;
+
+--echo
+--echo Direct aggregate execution verification
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+SELECT HEX(BIT_OR(val_bin)), HEX(BIT_AND(val_bin)), HEX(BIT_XOR(val_bin)) FROM ta_l2;
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+SELECT BIT_OR(val_int), BIT_AND(val_int), BIT_XOR(val_int) FROM ta_l2;
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+
+--echo
+--echo Disable direct aggregate and verify correctness
+SET spider_direct_aggregate=0;
+SELECT HEX(BIT_OR(val_bin)), HEX(BIT_AND(val_bin)), HEX(BIT_XOR(val_bin)) FROM ta_l2;
+SELECT BIT_OR(val_int), BIT_AND(val_int), BIT_XOR(val_int) FROM ta_l2;
+SHOW STATUS LIKE 'Spider_direct_aggregate';
+
+set spider_direct_aggregate=@old_spider_direct_aggregate;
+--enable_ps2_protocol
+
+--echo
+--echo Verify pushed-down aggregate SQL sent to remote child nodes
+  --connection child2_2
+  SELECT argument FROM mysql.general_log
+    WHERE command_type != 'Execute'
+    AND (argument LIKE '%bit_or%' OR argument LIKE '%bit_and%' OR argument LIKE '%bit_xor%')
+    ORDER BY event_time;
+  SELECT id, val_int, HEX(val_bin) FROM ta_r3 ORDER BY id;
+  --connection child2_1
+  SELECT argument FROM mysql.general_log
+    WHERE command_type != 'Execute'
+    AND (argument LIKE '%bit_or%' OR argument LIKE '%bit_and%' OR argument LIKE '%bit_xor%')
+    ORDER BY event_time;
+  SELECT id, val_int, HEX(val_bin) FROM ta_r2 ORDER BY id;
+
+--echo
+--echo deinit
+--disable_warnings
+--connection master_1
+DROP DATABASE IF EXISTS auto_test_local;
+  --connection child2_1
+  SET @@global.general_log = @general_log_backup;
+  SET GLOBAL log_output = @old_log_output;
+  DROP DATABASE IF EXISTS auto_test_remote;
+  --connection child2_2
+  SET @@global.general_log = @general_log_backup;
+  SET GLOBAL log_output = @old_log_output;
+  DROP DATABASE IF EXISTS auto_test_remote2;
+--disable_query_log
+--disable_result_log
+--source test_deinit.inc
+--enable_result_log
+--enable_query_log
+--enable_warnings
+--echo
+--echo end of test
+--echo # End of 13.1 tests
