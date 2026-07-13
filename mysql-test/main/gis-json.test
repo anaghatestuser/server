@@ -63,6 +63,9 @@ SELECT ST_ASTEXT(ST_GEOMFROMGEOJSON('{"type": ["POINT"], "coINates": [0,0] }')) 
 --echo # MDEV-39813 ST_GeomFromGeoJSON does not control recursion depth
 --echo #
 
+--replace_regex /[0-9]+ bytes used of a [0-9]+ byte stack, and [0-9]+ bytes needed/# bytes used of a # byte stack, and # bytes needed/
+
+--error ER_STACK_OVERRUN_NEED_MORE
 SELECT ST_GeomFromGeoJSON(
   concat(
     repeat('{"type":"GeometryCollection","geometries":[', 2000),
