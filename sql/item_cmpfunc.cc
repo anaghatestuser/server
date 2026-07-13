@@ -7457,6 +7457,24 @@ bool Item_equal::walk(Item_processor processor, bool walk_subquery, void *arg)
 }
 
 
+/*
+  A multiple equality keeps its optional constant as the head of equal_items,
+  and the generic walk() (via Item_equal_fields_iterator) does not visit it.
+  So reach it explicitly here: otherwise a subquery that equality propagation
+  turned into the constant of a surviving multiple equality would stay wrongly
+  flagged as eliminated by table elimination. See
+  Item_subselect::unmark_as_eliminated_processor().
+*/
+
+bool Item_equal::unmark_as_eliminated_processor(void *arg)
+{
+  Item *c= get_const();
+  if (c)
+    c->walk(&Item::unmark_as_eliminated_processor, FALSE, arg);
+  return FALSE;
+}
+
+
 Item *Item_equal::transform(THD *thd, Item_transformer transformer, uchar *arg)
 {
   DBUG_ASSERT(!thd->stmt_arena->is_stmt_prepare());
