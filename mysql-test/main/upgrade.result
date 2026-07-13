@@ -1,13 +1,8 @@
 call mtr.add_suppression("Invalid .old.. table or database name");
-drop database if exists `mysqltest1`;
-drop database if exists `mysqltest-1`;
-drop database if exists `#mysql50#mysqltest-1`;
 create database `mysqltest1`;
 create database `#mysql50#mysqltest-1`;
 create table `mysqltest1`.`t1` (a int);
-create table `mysqltest1`.`#mysql50#t-1` (a int);
 create table `#mysql50#mysqltest-1`.`t1` (a int);
-create table `#mysql50#mysqltest-1`.`#mysql50#t-1` (a int);
 show create database `mysqltest1`;
 Database	Create Database
 mysqltest1	CREATE DATABASE `mysqltest1` /*!40100 DEFAULT CHARACTER SET latin1 COLLATE latin1_swedish_ci */
@@ -144,10 +139,30 @@ USE `#mysql50#../blablabla`;
 ERROR 42000: Incorrect database name '#mysql50#../blablabla'
 show full tables;
 Tables_in_test	Table_type
-#mysql50#ltoriaeinnovacionendesarrolloempres#9120761097220077376#cio_com	BASE TABLE
-rename table `#mysql50#ltoriaeinnovacionendesarrolloempres#9120761097220077376#cio_com` to `ltoriaeinnovacionendesarrolloempres#9120761097220077376#cio_com`;
+#mysql50#ltoriaeinnovacionendesarrolloempres-9120761097220077376-cio_com	BASE TABLE
+rename table `#mysql50#ltoriaeinnovacionendesarrolloempres-9120761097220077376-cio_com` to `ltoriaeinnovacionendesarrolloempres-9120761097220077376-cio_com`;
 show full tables;
 Tables_in_test	Table_type
-ltoriaeinnovacionendesarrolloempres#9120761097220077376#cio_com	BASE TABLE
-drop table `ltoriaeinnovacionendesarrolloempres#9120761097220077376#cio_com`;
+ltoriaeinnovacionendesarrolloempres-9120761097220077376-cio_com	BASE TABLE
+drop table `ltoriaeinnovacionendesarrolloempres-9120761097220077376-cio_com`;
 # End of 5.1 tests
+#
+# MDEV-40362 #mysql50# mixes up with table names in the table cache
+#
+drop table if exists `#mysql50#t`;
+ERROR 42000: Incorrect table name '#mysql50#t'
+create table `t-1`(a int);
+drop table if exists `#mysql50#t-1`;
+Warnings:
+Note	1051	Unknown table 'test.#mysql50#t-1'
+drop table `t-1`;
+create table t1 (a int);
+rename table t1 to `#mysql50#t-1`;
+ERROR 42000: Incorrect table name '#mysql50#t-1'
+rename table `#mysql50#t-1` to t1;
+alter table t1 rename to `#mysql50#t-1`;
+ERROR 42000: Incorrect table name '#mysql50#t-1'
+drop table t1;
+DROP DATABASE IF EXISTS `#mysql50#db`;
+ERROR 42000: Incorrect database name '#mysql50#db'
+# End of 10.6 tests

@@ -5271,6 +5271,7 @@ bool check_table_name(const char *name, size_t length, bool check_for_path_chars
   // name length in symbols
   size_t name_length= 0;
   const char *end= name+length;
+  bool need_conversion= false;
 
   if (!check_for_path_chars &&
       (check_for_path_chars= check_mysql50_prefix(name)))
@@ -5299,13 +5300,20 @@ bool check_table_name(const char *name, size_t length, bool check_for_path_chars
       {
         name+= len;
         name_length++;
+        if (len > 1)
+          need_conversion= true;
         continue;
       }
     }
 #endif
-    if (check_for_path_chars &&
-        (*name == '/' || *name == '\\' || *name == '~' || *name == FN_EXTCHAR))
-      return 1;
+    if (check_for_path_chars)
+    {
+      if (*name == '/' || *name == '\\' || *name == '~' || *name == FN_EXTCHAR)
+        return 1;
+      my_wc_t wc;
+      if (my_charset_filename.mb_wc(&wc, (const uchar*)name, (const uchar*)end) != 1)
+        need_conversion= true;
+    }
     /*
       We don't allow zero byte in table/schema names:
       - Some code still uses NULL-terminated strings.
@@ -5324,6 +5332,8 @@ bool check_table_name(const char *name, size_t length, bool check_for_path_chars
     name++;
     name_length++;
   }
+  if (check_for_path_chars && !need_conversion)
+    return 1; /* #mysql50# prefix is only allowed to prevent name conversion */
 #if defined(USE_MB) && defined(USE_MB_IDENT)
   return last_char_is_space || (name_length > NAME_CHAR_LEN);
 #else

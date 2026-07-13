@@ -2991,6 +2991,12 @@ mysql_prepare_create_table(THD *thd, HA_CREATE_INFO *create_info,
     DBUG_RETURN(TRUE);
   }
 
+  if (check_mysql50_prefix(alter_info->table_name.str))
+  {
+    my_error(ER_WRONG_TABLE_NAME, MYF(0), alter_info->table_name.str);
+    DBUG_RETURN(TRUE);
+  }
+
   select_field_pos= get_select_field_pos(alter_info, select_field_count,
                                          create_info->versioned());
   null_fields= 0;
@@ -5248,6 +5254,13 @@ mysql_rename_table(handlerton *base, const LEX_CSTRING *old_db,
   DBUG_PRINT("enter", ("old: '%s'.'%s'  new: '%s'.'%s'",
                        old_db->str, old_name->str, new_db->str,
                        new_name->str));
+
+  if (check_mysql50_prefix(new_name->str) &&
+      thd->lex->sql_command != SQLCOM_ALTER_DB_UPGRADE)
+  {
+    my_error(ER_WRONG_TABLE_NAME, MYF(0), new_name->str);
+    DBUG_RETURN(1);
+  }
 
   // Temporarily disable foreign key checks
   if (flags & NO_FK_CHECKS) 

@@ -224,14 +224,11 @@ DROP DATABASE mysql_test;
 --echo #
 create database mysqltestbug26703;
 use mysqltestbug26703;
-create table `#mysql50#abc``def` ( id int );
---error ER_WRONG_TABLE_NAME
-create table `a-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` (a int);
-create table `a-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` (a int);
-create table `#mysql50#a-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1234` (a int);
---error ER_WRONG_TABLE_NAME
-create table `#mysql50#a-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa12345` (a int);
-show tables;
+create table abcdef (id int);
+--move_file $MYSQLD_DATADIR/mysqltestbug26703/abcdef.frm $MYSQLD_DATADIR/mysqltestbug26703/abc`def.frm
+--move_file $MYSQLD_DATADIR/mysqltestbug26703/abcdef.MYD $MYSQLD_DATADIR/mysqltestbug26703/abc`def.MYD
+--move_file $MYSQLD_DATADIR/mysqltestbug26703/abcdef.MYI $MYSQLD_DATADIR/mysqltestbug26703/abc`def.MYI
+show create table `#mysql50#abc``def`;
 use test;
 drop database mysqltestbug26703;
 
