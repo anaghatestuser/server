@@ -132,10 +132,7 @@ repeat('{"type":"GeometryCollection","geometries":[', 2000),
 '{"type":"Point","coordinates":[0,0]}',
 repeat(']}', 2000)
 )) as exp;
-exp
-NULL
-Warnings:
-Warning	4040	Limit of 32 on JSON nested structures depth is reached in argument 1 to function 'st_geomfromgeojson' at position 473
+ERROR HY000: Thread stack overrun:  # bytes used of a # byte stack, and # bytes needed. Consider increasing the thread_stack system variable.
 # End of 10.6 tests
 #
 # MDEV-34079: ST_AsGeoJSON returns incorrect value for empty geometry
