@@ -556,6 +556,16 @@ struct row_prebuilt_t {
 					and updates */
 	btr_pcur_t*	clust_pcur;	/*!< persistent cursor used in
 					some selects and updates */
+	/** MDEV-32286: clustered leaf page id remembered from the previous
+	Row_sel_get_clust_rec_for_mysql() lookup in this statement, for
+	btr_cur_t::try_leaf_hint(). page_no() == 0 (the zero-initialized
+	state; page 0 is the FSP header, never a leaf) means no hint yet. */
+	page_id_t	clust_leaf_hint_page_id;
+	/** MDEV-32286: consecutive try_leaf_hint() misses; at
+	CLUST_LEAF_HINT_MAX_MISSES (row0sel.cc) the hint is abandoned for
+	the rest of the statement. Reset per statement in
+	ha_innobase::reset(), matching autoinc_last_value. */
+	ulint		clust_leaf_hint_miss_streak;
 	que_fork_t*	sel_graph;	/*!< dummy query graph used in
 					selects */
 	dtuple_t*	search_tuple;	/*!< prebuilt dtuple used in selects */
